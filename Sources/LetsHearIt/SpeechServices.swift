@@ -43,7 +43,17 @@ final class LocalSpeechWorker: ObservableObject {
         if let configured = ProcessInfo.processInfo.environment["LETSHEARIT_ROOT"] {
             return URL(fileURLWithPath: configured, isDirectory: true)
         }
+        if bundledRuntime != nil {
+            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appending(path: "LetsHearIt/SpeechRuntime", directoryHint: .isDirectory)
+        }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+    private var bundledRuntime: URL? {
+        guard ProcessInfo.processInfo.environment["LETSHEARIT_ROOT"] == nil,
+              let resources = Bundle.main.resourceURL else { return nil }
+        let runtime = resources.appending(path: "SpeechRuntime", directoryHint: .isDirectory)
+        return FileManager.default.fileExists(atPath: runtime.appending(path: "Scripts/tts_worker.py").path) ? runtime : nil
     }
     private var python: URL { root.appending(path: ".venv/bin/python") }
     var isRuntimeInstalled: Bool { FileManager.default.isExecutableFile(atPath: python.path) }
@@ -70,7 +80,7 @@ final class LocalSpeechWorker: ObservableObject {
         state = "Installing local speech runtime…"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [root.appending(path: "Scripts/setup-local-tts.sh").path]
+        process.arguments = [(bundledRuntime ?? root).appending(path: "Scripts/setup-local-tts.sh").path, root.path]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -158,7 +168,7 @@ final class LocalSpeechWorker: ObservableObject {
     private func startIfNeeded() throws {
         if process?.isRunning == true { return }
         stoppingWorker = false
-        let worker = root.appending(path: "Scripts/tts_worker.py")
+        let worker = (bundledRuntime ?? root).appending(path: "Scripts/tts_worker.py")
         guard FileManager.default.isExecutableFile(atPath: python.path), FileManager.default.fileExists(atPath: worker.path) else {
             throw WorkerError.runtimeMissing
         }
