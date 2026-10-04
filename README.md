@@ -4,13 +4,19 @@ A personal macOS app for listening to English EPUBs and text-based PDFs. Book fi
 
 ## Download and install
 
-Download the DMG from [GitHub Releases](https://github.com/khantseithu/letshearit/releases/latest). Requires an Apple Silicon Mac running macOS 15 or later.
+Download the DMG from [GitHub Releases](https://github.com/khantseithu/letshearit-updates/releases/latest). Requires an Apple Silicon Mac running macOS 15 or later.
 
 1. Open the DMG and drag **Let’s Hear It.app** into **Applications**.
 2. Open the app from Applications.
 3. Choose **Set up speech**, then **Download voice**. Initial setup needs an internet connection; listening runs locally afterward.
 
 This release is ad-hoc signed and has not been notarized by Apple. If macOS blocks the first launch and you trust this release, follow [Apple’s instructions](https://support.apple.com/en-ie/102445): after trying to open the app, go to **System Settings → Privacy & Security → Open Anyway**, then confirm **Open**.
+
+## App updates
+
+Starting with 0.1.1, the app checks GitHub Releases daily and downloads updates automatically. Sparkle verifies the signed update feed and archive before offering to install and relaunch. Books, reading progress, speech dependencies, and downloaded voices stay in Application Support and the model cache.
+
+Use **Let’s Hear It → Check for Updates…** to check immediately. In **Settings → Software Updates**, you can turn automatic checks and downloads on or off. The 0.1.0 release needs one manual upgrade to 0.1.1 to get the updater.
 
 ## Run
 
@@ -28,9 +34,22 @@ The model download is an explicit action. After it completes, speech generation 
 
 ## Package a DMG
 
-Run `./Scripts/build-dmg.sh` to create `dist/Let’s Hear It-0.1.0-arm64.dmg` from the release build. The image includes the app, an Applications shortcut, and installation instructions. It bundles the speech worker and uv setup tool; the installed app creates its Python environment in `~/Library/Application Support/LetsHearIt/SpeechRuntime` when you choose **Set up speech**.
+Run `./Scripts/build-dmg.sh` to create `dist/LetsHearIt-0.1.1-arm64.dmg` from the release build. The image includes the app, an Applications shortcut, and installation instructions. It bundles Sparkle, the speech worker, and the uv setup tool; the installed app creates its Python environment in `~/Library/Application Support/LetsHearIt/SpeechRuntime` when you choose **Set up speech**.
 
 The DMG targets Apple Silicon Macs with macOS 15 or later. It is ad-hoc signed and can be shared through GitHub Releases. Developer ID signing and notarization would remove the need for the manual first-launch approval described above.
+
+## Publish an update
+
+Increase both `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`, write release notes in a Markdown file, and commit the changes. `CFBundleVersion` must increase for Sparkle to recognize the update.
+
+```sh
+./Scripts/publish-release.sh --prepare-only /path/to/release-notes.md
+./Scripts/publish-release.sh /path/to/release-notes.md
+```
+
+The first command builds the DMG, signs `appcast.xml`, and generates checksums under `dist/v<version>/` for review. The second rebuilds and publishes those assets to the public `khantseithu/letshearit-updates` repository and marks the release as latest. It pushes the current source commit and version tag to this private repository; source code is not uploaded to the public release repository. The release repository must remain public so the app can download the feed and updates without credentials. Development bundles created by `run-app.sh` disable automatic checking and downloading by default.
+
+The Ed25519 signing key is stored in the login Keychain under the Sparkle account `letshearit`; only the public key is in `Info.plist`. Back up the private key securely using Sparkle’s `generate_keys --account letshearit -x /secure/path/private-key` tool from `.build/artifacts/sparkle/Sparkle/bin/`. Keep the backup outside this repository. Future releases must use the same key; losing it requires users of this ad-hoc build to install a replacement manually.
 
 ## Current scope
 

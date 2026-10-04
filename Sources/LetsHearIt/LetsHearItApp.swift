@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct LetsHearItApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var library = LibraryModel()
+    @StateObject private var updater = AppUpdater()
 
     var body: some Scene {
         WindowGroup {
@@ -17,6 +18,10 @@ struct LetsHearItApp: App {
         }
         .defaultSize(width: 1080, height: 760)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updater.checkForUpdates() }
+                    .disabled(!updater.canCheckForUpdates)
+            }
             CommandGroup(after: .textEditing) {
                 Button("Play / Pause") { library.togglePlayback() }
                     .keyboardShortcut(.space, modifiers: [])
@@ -25,6 +30,9 @@ struct LetsHearItApp: App {
                 Button("Next sentence") { library.seek(to: library.currentSentence + 1) }
                     .keyboardShortcut(.rightArrow, modifiers: [.command])
             }
+        }
+        Settings {
+            UpdateSettingsView(updater: updater)
         }
     }
 }
