@@ -34,6 +34,7 @@ final class LibraryModel: ObservableObject {
     private var importTask: Task<Void, Never>?
     private var cacheRefreshID = UUID()
     private var cacheRefreshTask: Task<Void, Never>?
+    private var coverRefreshTask: Task<Void, Never>?
 
     var selectedBook: Book? { books.first { $0.id == selectedBookID } }
     var sentenceCount: Int { selectedBook?.sentences.count ?? 0 }
@@ -69,6 +70,33 @@ final class LibraryModel: ObservableObject {
             .sink { [weak self] _ in self?.pauseForSleep() }
             .store(in: &observations)
         worker.checkModel()
+        restoreMissingCovers()
+    }
+
+    private func restoreMissingCovers() {
+        guard let store else { return }
+        let missing = books.filter { book in
+            book.coverPath.map { !FileManager.default.fileExists(atPath: $0) } ?? true
+        }
+        coverRefreshTask = Task { [weak self] in
+            for book in missing {
+                guard !Task.isCancelled else { return }
+                let source = URL(fileURLWithPath: book.sourcePath)
+                let data = await Task.detached(priority: .utility) {
+                    try? BookImporter.parse(source).coverData
+                }.value
+                guard !Task.isCancelled, let self, let data, NSImage(data: data) != nil,
+                      var current = self.books.first(where: { $0.id == book.id }) else { continue }
+                do {
+                    let cover = try store.saveCover(data, for: book.id)
+                    try store.updateCoverPath(cover.path, for: book.id)
+                    current.coverPath = cover.path
+                    self.replace(current)
+                } catch {
+                    // A missing thumbnail must not prevent reading the saved book.
+                }
+            }
+        }
     }
 
     func importBook(_ url: URL) {
@@ -246,6 +274,7 @@ final class LibraryModel: ObservableObject {
     }
 
     func quit() {
+        coverRefreshTask?.cancel()
         pause()
         stopWorker()
     }

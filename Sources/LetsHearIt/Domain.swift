@@ -24,22 +24,67 @@ struct Book: Identifiable, Codable, Hashable {
     var format: String
     var sourcePath: String
     var importedAt: Date
-    var chapters: [BookChapter]
+    var chapters: [BookChapter] {
+        didSet { readingIndex = BookReadingIndex(chapters: chapters) }
+    }
     var voice: String
     var progress: Int
     var coverPath: String? = nil
 
-    var sentences: [String] { chapters.flatMap { SentenceSplitter.split($0.text) } }
-    var chapterStarts: [Int] {
-        var result: [Int] = []
-        var index = 0
-        for chapter in chapters {
-            result.append(index)
-            index += SentenceSplitter.split(chapter.text).count
-        }
-        return result
+    private var readingIndex: BookReadingIndex
+
+    init(id: UUID, title: String, author: String, format: String, sourcePath: String,
+         importedAt: Date, chapters: [BookChapter], voice: String, progress: Int, coverPath: String? = nil) {
+        self.id = id
+        self.title = title
+        self.author = author
+        self.format = format
+        self.sourcePath = sourcePath
+        self.importedAt = importedAt
+        self.chapters = chapters
+        self.voice = voice
+        self.progress = progress
+        self.coverPath = coverPath
+        readingIndex = BookReadingIndex(chapters: chapters)
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, author, format, sourcePath, importedAt, chapters, voice, progress, coverPath
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try values.decode(UUID.self, forKey: .id),
+                  title: try values.decode(String.self, forKey: .title),
+                  author: try values.decode(String.self, forKey: .author),
+                  format: try values.decode(String.self, forKey: .format),
+                  sourcePath: try values.decode(String.self, forKey: .sourcePath),
+                  importedAt: try values.decode(Date.self, forKey: .importedAt),
+                  chapters: try values.decode([BookChapter].self, forKey: .chapters),
+                  voice: try values.decode(String.self, forKey: .voice),
+                  progress: try values.decode(Int.self, forKey: .progress),
+                  coverPath: try values.decodeIfPresent(String.self, forKey: .coverPath))
+    }
+
+    var sentences: [String] { readingIndex.sentences }
+    var chapterStarts: [Int] { readingIndex.chapterStarts }
+    var chapterBySentence: [Int: Int] { readingIndex.chapterBySentence }
     var displayName: String { author.isEmpty ? title : "\(title) · \(author)" }
+}
+
+private struct BookReadingIndex: Hashable {
+    var sentences: [String] = []
+    var chapterStarts: [Int] = []
+    var chapterBySentence: [Int: Int] = [:]
+
+    init(chapters: [BookChapter]) {
+        for (index, chapter) in chapters.enumerated() {
+            let start = sentences.count
+            chapterStarts.append(start)
+            if chapterBySentence[start] == nil { chapterBySentence[start] = index }
+            sentences.append(contentsOf: SentenceSplitter.split(chapter.text))
+        }
+    }
 }
 
 struct BookChapter: Codable, Hashable, Identifiable, Sendable {

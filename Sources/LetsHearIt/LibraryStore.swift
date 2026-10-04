@@ -124,6 +124,17 @@ final class LibraryStore {
         return url
     }
 
+    func updateCoverPath(_ path: String, for bookID: UUID) throws {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "UPDATE books SET cover_path=? WHERE id=?", -1, &statement, nil) == SQLITE_OK else {
+            throw StoreError.query
+        }
+        defer { sqlite3_finalize(statement) }
+        bind(path, to: 1, in: statement)
+        bind(bookID.uuidString, to: 2, in: statement)
+        guard sqlite3_step(statement) == SQLITE_DONE else { throw StoreError.insert }
+    }
+
     func recordAudio(_ url: URL, duration: TimeInterval? = nil) throws {
         let size = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         var statement: OpaquePointer?

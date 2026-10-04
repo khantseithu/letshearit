@@ -3,8 +3,9 @@ import CoreText
 import Foundation
 
 @main
+@MainActor
 enum ImportPersistenceChecks {
-    static func main() throws {
+    static func main() async throws {
         guard CommandLine.arguments.count == 4 else {
             fatalError("Expected an EPUB fixture, a PDF path, and an isolated support directory.")
         }
@@ -19,7 +20,8 @@ enum ImportPersistenceChecks {
             let copied = try BookImporter.copyIntoLibrary(source, booksDirectory: store.booksDirectory)
             let book = Book(id: UUID(), title: parsed.title, author: parsed.author, format: parsed.format,
                             sourcePath: copied.path, importedAt: Date(), chapters: parsed.chapters,
-                            voice: "af_heart", progress: 1)
+                            voice: "af_heart", progress: 1,
+                            coverPath: parsed.format == "EPUB" ? support.appending(path: "missing.image").path : nil)
             try store.insert(book)
             return book
         }
@@ -41,6 +43,43 @@ enum ImportPersistenceChecks {
             fatalError("The copied EPUB/PDF entries did not survive reopening after their originals were removed.")
         }
         print("Copied EPUB and PDF books reopen with saved text, page navigation, progress, and no original files.")
+
+        let unavailable = Book(id: UUID(), title: "Unavailable source", author: "", format: "EPUB",
+                               sourcePath: support.appending(path: "missing.epub").path, importedAt: .distantPast,
+                               chapters: [BookChapter(id: 0, title: "Saved chapter", text: "Still readable.")],
+                               voice: "af_heart", progress: 0)
+        try reopened.insert(unavailable)
+        let model = LibraryModel()
+        model.changeVoice("bf_emma")
+        model.seek(to: 0, play: false)
+        let selectedID = model.selectedBookID
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline && imported.contains(where: { expected in
+            model.books.first(where: { $0.id == expected.id })?.coverPath
+                .flatMap(NSImage.init(contentsOfFile:)) == nil
+        }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let recovered = try reopened.allBooks()
+        guard imported.allSatisfy({ expected in
+            guard let actual = recovered.first(where: { $0.id == expected.id }),
+                  let path = actual.coverPath, NSImage(contentsOfFile: path) != nil else { return false }
+            return actual.chapters == expected.chapters && actual.sourcePath == expected.sourcePath &&
+                actual.progress == (actual.id == selectedID ? 0 : 1) &&
+                actual.voice == (actual.id == selectedID ? "bf_emma" : "af_heart")
+        }), model.selectedBookID == selectedID, model.currentSentence == 0,
+              model.books.first(where: { $0.id == unavailable.id })?.coverPath == nil,
+              model.errorMessage == nil else {
+            fatalError("Cover recovery failed or changed reading progress, voice, selection, or saved text.")
+        }
+        model.quit()
+        let restarted = LibraryModel()
+        guard imported.allSatisfy({ expected in
+            restarted.books.first(where: { $0.id == expected.id })?.coverPath
+                .flatMap(NSImage.init(contentsOfFile:)) != nil
+        }) else { fatalError("Recovered covers did not survive restarting the library.") }
+        restarted.quit()
+        print("Missing EPUB/PDF covers recover from library copies and persist without changing playback state.")
     }
 
     private static func createTextPDF(at url: URL) {
