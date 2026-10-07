@@ -25,7 +25,7 @@
 <meta name="twitter:description" content="Drop in an EPUB or text PDF. Follow along with sentence highlighting while a natural voice reads — entirely on your Mac, even offline." />
 <meta name="twitter:image" content="https://letshearit.vercel.app/og-image.jpg" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Let’s Hear It","applicationCategory":"MultimediaApplication","operatingSystem":"macOS 15 or later","softwareVersion":"0.1.1","url":"https://letshearit.vercel.app/","downloadUrl":"https://github.com/khantseithu/letshearit-updates/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A personal macOS app that turns EPUBs and text PDFs into natural-sounding on-device speech with sentence highlighting."}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Let’s Hear It","applicationCategory":"MultimediaApplication","operatingSystem":"macOS 15 or later","softwareVersion":"0.1.3","url":"https://letshearit.vercel.app/","downloadUrl":"https://github.com/khantseithu/letshearit-updates/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A personal macOS app that turns EPUBs and text PDFs into natural-sounding on-device speech with sentence highlighting."}
 </script>
 <style>
   :root{
@@ -401,9 +401,9 @@
 
 <figure class="shot-hero rv in" id="stage" style="margin-bottom:0">
   <div class="shot-frame">
-    <img src="screenshots/reader.jpg" alt="Library and reader with three demo books and the current sentence highlighted" loading="eager" />
+    <img src="screenshots/reader.jpg" alt="Reader with sentence highlighting and adjustable reading and playback settings" loading="eager" />
   </div>
-  <figcaption class="shot-cap">Library and reader — covers, sentence highlighting, saved progress, and playback in one window. Captured from v0.1.1 with sample books.</figcaption>
+  <figcaption class="shot-cap">The redesigned reader keeps sentence highlighting, reading controls, and playback close together. Captured from v0.1.3.</figcaption>
 </figure>
 
 <div class="strip">
@@ -430,7 +430,7 @@
     <div class="card blue">
       <div class="icon" style="background:rgba(255,255,255,.2)">♪</div>
       <h3>Natural voices, on-device</h3>
-      <p>Kokoro-82M through MLX Audio on Apple Silicon. Preview voices, pick one per book. Change mid-sentence — it restarts cleanly, never stale audio.</p>
+      <p>Kokoro-82M through MLX Audio on Apple Silicon. Preview voices, choose Kokoro or experimental Chatterbox Turbo per book, and listen locally.</p>
       <div class="mini-player"><button class="play" style="background:#fff;color:#000;width:32px;height:32px;font-size:13px">▶</button><div class="wave playing" style="flex:1"><i style="height:18px"></i><i style="height:26px"></i><i style="height:12px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:28px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:10px"></i><i style="height:24px"></i></div></div>
     </div>
     <div class="card">
@@ -460,7 +460,7 @@
     <h2 class="big">Your books never leave your Mac.</h2>
     <p class="lead">No accounts. No cloud sync. No telemetry. Book files, extracted text, generated speech, and progress stay in Application Support on your machine.</p>
     <div class="priv-grid">
-      <div class="priv"><div style="font-size:22px">⬢</div><h4>Local inference</h4><p>Kokoro runs via a local Python worker over stdin/stdout. No HTTP server. The worker stops when you Quit.</p></div>
+      <div class="priv"><div style="font-size:22px">⬢</div><h4>Local inference</h4><p>Kokoro and Chatterbox run via a local Python worker over stdin/stdout. No HTTP server. The worker stops when you Quit.</p></div>
       <div class="priv"><div style="font-size:22px">◍</div><h4>Offline after setup</h4><p>One explicit download (~389 MB + runtime). After that, import, voice preview, synthesis, and playback work with networking disabled.</p></div>
       <div class="priv"><div style="font-size:22px">◎</div><h4>Separate cache</h4><p>Models live apart from generated audio. Audio cache defaults to 2 GB, LRU-evicted, never taking your books or progress with it.</p></div>
     </div>
@@ -470,7 +470,7 @@
 <section class="block wrap rv" id="voices">
   <p class="kicker">Voices</p>
   <h2 class="big">Find one you can listen to for hours.</h2>
-  <p class="lead">Six bundled English voices. American and British. Default is Heart · American. Tap play on any voice to hear it — the same on-device Kokoro voices the app uses. Comfort is a listening judgment, not a benchmark.</p>
+  <p class="lead">Six bundled Kokoro voices in American and British English, plus experimental Chatterbox Turbo with its built-in default voice. Preview the Kokoro voices here; the app’s reader settings let you choose a model per book.</p>
   <div class="voices">
     <div class="voice-list" id="voiceList">
       <div class="voice on" data-v="Heart · American — af_heart" data-audio="audio/voice-af_heart.mp3"><div class="avatar" style="background:linear-gradient(180deg,#ffb340,#e67e00)">H</div><div><b>Heart · American</b><small>Default • Warm • af_heart</small></div><button class="vplay" aria-label="Preview Heart">▶</button></div>
@@ -502,8 +502,10 @@
     <div class="step"><b class="num">03 — Listen</b><h4>Press play, follow along</h4><p>First sentence prepares in ~0.14 s warm, playback starts within seconds. Background look-ahead keeps a 30-minute 2× session fed without gaps.</p></div>
   </div>
   <div class="gallery">
-    <figure class="shot-card" style="margin:0"><img src="screenshots/reader.jpg" alt="Library and reader with sentence highlighting" loading="lazy" /><figcaption><b>Library and reader.</b> Covers, progress, and the current sentence in one window.</figcaption></figure>
-    <figure class="shot-card" style="margin:0"><img src="screenshots/updates.jpg" alt="Software update preferences with automatic checks and downloads enabled" loading="lazy" /><figcaption><b>Software updates.</b> Daily checks, verified downloads, install and relaunch when ready.</figcaption></figure>
+    <figure class="shot-card" style="margin:0"><img src="screenshots/library.jpg" alt="Library with Continue Listening, book covers, playlists, and the mini player" loading="lazy" /><figcaption><b>Your Library.</b> Pick up where you left off, browse covers, or organize books into playlists.</figcaption></figure>
+    <figure class="shot-card" style="margin:0"><img src="screenshots/reading.jpg" alt="Reading view filtered to books in progress" loading="lazy" /><figcaption><b>Reading.</b> Filter the collection to books already in progress.</figcaption></figure>
+    <figure class="shot-card" style="margin:0"><img src="screenshots/playlist.jpg" alt="Stoic playlist with a book and the mini player" loading="lazy" /><figcaption><b>Playlists.</b> Keep books grouped by topic or mood.</figcaption></figure>
+    <figure class="shot-card" style="margin:0"><img src="screenshots/reader.jpg" alt="Reader with sentence highlighting and text and playback settings" loading="lazy" /><figcaption><b>Reading and listening together.</b> Follow the highlighted sentence and tune your reading and audio settings.</figcaption></figure>
   </div>
   </div>
 </section>
@@ -511,7 +513,7 @@
 <section class="block wrap rv" id="specs">
   <p class="kicker">Tech specs</p>
   <h2 class="big">Built for Apple Silicon.</h2>
-  <p class="lead">SwiftUI + PDFKit + AVFoundation up front. MLX Audio + Kokoro-82M in a local worker behind it. SQLite for library, progress, and cache metadata.</p>
+  <p class="lead">SwiftUI + PDFKit + AVFoundation up front. MLX Audio with Kokoro and optional Chatterbox Turbo in a local worker behind it. SQLite for library, progress, and cache metadata.</p>
   <div class="specs">
     <div class="spec"><h4>Requirements</h4><ul>
       <li><span>Chip</span><span>Apple Silicon</span></li>
@@ -545,7 +547,7 @@
   <h2>Listen to your first<br/>book in minutes.</h2>
   <p class="lead">Free download. No account. Your library stays yours.</p>
   <div class="cta-row"><a class="btn" href="https://github.com/khantseithu/letshearit-updates/releases/latest">Download for Mac</a></div>
-  <p class="fine">Version 0.1.1 • Apple Silicon • macOS 15+ • <a href="https://github.com/khantseithu/letshearit-updates/releases/latest">Release notes</a></p>
+  <p class="fine">Version 0.1.3 • Apple Silicon • macOS 15+ • <a href="https://github.com/khantseithu/letshearit-updates/releases/latest">Release notes</a></p>
 </div>
 
 <footer><div class="foot">

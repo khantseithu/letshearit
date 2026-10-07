@@ -18,6 +18,18 @@ Starting with 0.1.1, the app checks GitHub Releases daily and downloads updates 
 
 Use **Let’s Hear It → Check for Updates…** to check immediately. In **Settings → Software Updates**, you can turn automatic checks and downloads on or off. The 0.1.0 release needs one manual upgrade to 0.1.1 to get the updater.
 
+## Screenshots
+
+The 0.1.3 release redesigns the Library and reader with saved playlists, reading filters, sentence highlighting, and adjustable reading and playback controls.
+
+| Library | Playlist |
+| --- | --- |
+| ![Library with Continue Listening, book covers, and playback controls](Website/screenshots/library.jpg) | ![A playlist view with its book and the mini player](Website/screenshots/playlist.jpg) |
+
+| Reading list | Reader and settings |
+| --- | --- |
+| ![Reading filter showing books in progress](Website/screenshots/reading.jpg) | ![Reader with sentence highlighting and text and playback settings](Website/screenshots/reader.jpg) |
+
 ## Run
 
 Requirements: Apple Silicon Mac, macOS 15 or later, Swift 6, `uv`, and Python 3.12 (the setup command can install Python 3.12 through uv).
@@ -38,7 +50,7 @@ Chatterbox is experimental. A 24-sentence benchmark on the development Mac gener
 
 ## Package a DMG
 
-Run `./Scripts/build-dmg.sh` to create `dist/LetsHearIt-0.1.1-arm64.dmg` from the release build. The image includes the app, an Applications shortcut, and installation instructions. It bundles Sparkle, the speech worker, and the uv setup tool; the installed app creates its Python environment in `~/Library/Application Support/LetsHearIt/SpeechRuntime` when you choose **Set up speech**.
+Run `./Scripts/build-dmg.sh` to create a versioned Apple Silicon DMG from the release build. The image includes the app, an Applications shortcut, and installation instructions. It bundles Sparkle, the speech worker, and the uv setup tool; the installed app creates its Python environment in `~/Library/Application Support/LetsHearIt/SpeechRuntime` when you choose **Set up speech**.
 
 The DMG targets Apple Silicon Macs with macOS 15 or later. It is ad-hoc signed and can be shared through GitHub Releases. Developer ID signing and notarization would remove the need for the manual first-launch approval described above.
 
