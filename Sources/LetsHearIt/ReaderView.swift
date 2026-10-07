@@ -231,6 +231,15 @@ struct ReaderView: View {
     private var voiceOptions: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Narration voice").font(.headline)
+            Picker("Model", selection: Binding(
+                get: { library.worker.selectedModel },
+                set: { library.changeSpeechModel($0) }
+            )) {
+                ForEach(LocalSpeechModel.allCases, id: \.self) { model in
+                    Text(model.label).tag(model)
+                }
+            }
+            .disabled(library.worker.isInstallingRuntime || library.worker.transferProgress != nil || library.worker.state.hasPrefix("Loading"))
             Picker("Voice", selection: Binding(get: { book.voice }, set: { library.changeVoice($0) })) {
                 ForEach(library.voices, id: \.self) { Text(voiceLabel($0)).tag($0) }
             }
@@ -242,6 +251,11 @@ struct ReaderView: View {
             Text(library.worker.isReady ? "Narration is generated on your Mac." : "Load your voice from the library sidebar to start listening.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if library.worker.selectedModel == .chatterbox {
+                Text("Experimental. Faster playback may pause while audio is prepared.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20).frame(width: 280)
     }
@@ -311,6 +325,7 @@ struct ReaderView: View {
         case "af_nicole": "Nicole · American"
         case "am_adam": "Adam · American"
         case "bf_emma": "Emma · British"
+        case "chatterbox_default": "Chatterbox · Default"
         default: "George · British"
         }
     }

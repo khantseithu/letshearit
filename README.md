@@ -1,6 +1,6 @@
 # Let’s Hear It
 
-A personal macOS app for listening to English EPUBs and text-based PDFs. Book files, extracted text, speech generation, playback, and progress stay on the Mac. Speech uses Kokoro through MLX Audio on Apple Silicon.
+A personal macOS app for listening to English EPUBs and text-based PDFs. Book files, extracted text, speech generation, playback, and progress stay on the Mac. Speech uses Kokoro or Chatterbox Turbo through MLX Audio on Apple Silicon.
 
 ## Download and install
 
@@ -31,6 +31,10 @@ This builds a local `.app` bundle in `.build/` and opens it.
 In the app, choose **Set up speech** once to install the local inference runtime. Then choose **Download voice** to download Kokoro and its English voice assets. The pinned model snapshot is 389 MB (371 MiB); Python packages and text-processing assets need additional disk space. The app shows the model cache location and keeps it separate from generated audio under Application Support.
 
 The model download is an explicit action. After it completes, speech generation runs offline. Imported books are copied into `~/Library/Application Support/LetsHearIt/Books`; generated audio is cached separately with a 2 GB default limit. The limit can be changed from the library sidebar.
+
+To try **Chatterbox Turbo**, open the narration voice popover or the sidebar’s **Narration & Storage** settings and choose it in the model picker. Then use **Download voice** in the sidebar (or **Load voice** if already installed). Its pinned model and speech tokenizer total 3.48 GB (3.24 GiB). This version offers its built-in default voice; it does not expose voice cloning. Model selection is saved per book. Switching models pauses playback; load the selected model and press Play to continue. Kokoro remains the default for new books, and each model has its own audio cache keys.
+
+Chatterbox is experimental. A 24-sentence benchmark on the development Mac generated 113.66 seconds of audio in 78.22 seconds (1.45× real time), below the app’s 2× playback target. Faster playback can pause for generation; short sentences can also expose preparation gaps. To repeat the benchmark, run `LETSHEARIT_RUN_LIVE_TTS=1 LETSHEARIT_LIVE_MODEL=chatterbox PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.benchmark_live_tts`. Its 2× throughput assertion currently fails for Chatterbox on this machine.
 
 ## Package a DMG
 
@@ -69,4 +73,4 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for model and runtime references.
 
 Run `swift build`, `swift build -c release`, `./Scripts/test-sentence-splitter.sh`, and `PYTHONPATH=Scripts .venv/bin/python -m unittest discover -s Scripts -p 'test_*.py'` to check the app builds, sentence segmentation, Unicode-aware book-title truncation, EPUB/PDF import and cover fixtures, malformed and oversized archives, copied-source reopen after original deletion, atomic library copies, migration and LRU storage, runtime-install model discovery, worker scheduling, download and disk errors, installed model-size reporting, worker-exit retry, stale-result rejection, orphaned partial-audio cleanup, and audio completion/output-change behavior.
 
-On Apple Silicon after downloading the pinned model, run `LETSHEARIT_RUN_LIVE_TTS=1 PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.test_live_tts_offline Scripts.test_live_library_offline Scripts.benchmark_live_tts` to verify actual model loading, worker-enforced offline synthesis, an injected disk-full failure followed by successful synthesis retry, cache regeneration after eviction, and throughput/memory. It writes only to temporary test directories and keeps playback paused.
+On Apple Silicon after downloading the pinned model, run `LETSHEARIT_RUN_LIVE_TTS=1 PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.test_live_tts_offline Scripts.test_live_library_offline Scripts.benchmark_live_tts` to verify actual model loading, worker-enforced offline synthesis, an injected disk-full failure followed by successful synthesis retry, cache regeneration after eviction, and throughput/memory. It writes only to temporary test directories and keeps playback paused. To run the speech integration check with Chatterbox, use `LETSHEARIT_RUN_LIVE_TTS=1 LETSHEARIT_LIVE_MODEL=chatterbox PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.test_live_tts_offline`.

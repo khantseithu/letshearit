@@ -96,8 +96,24 @@ enum LibraryWorkerRecoveryChecks {
             model.quit()
             fatalError("Sleep timer expiry did not stop generation at the saved sentence.")
         }
+        model.changeSpeechModel(.chatterbox)
+        guard model.selectedBook?.voice == "chatterbox_default", model.worker.selectedModel == .chatterbox,
+              !model.worker.isReady, !model.isPreparing,
+              try store.allBooks().first?.voice == "chatterbox_default" else {
+            fatalError("Changing the speech model did not pause and persist Chatterbox's default voice.")
+        }
         model.quit()
-        print("Worker retry, seek, voice, sleep, and output changes preserve sentence alignment and progress.")
+        let restarted = LibraryModel()
+        guard restarted.worker.selectedModel == .chatterbox,
+              restarted.selectedBook?.voice == "chatterbox_default" else {
+            fatalError("The saved Chatterbox model was not restored after restart.")
+        }
+        restarted.changeSpeechModel(.kokoro)
+        guard restarted.selectedBook?.voice == "af_heart", restarted.worker.selectedModel == .kokoro else {
+            fatalError("Switching back to Kokoro did not restore a compatible voice.")
+        }
+        restarted.quit()
+        print("Worker retry, seek, voice, sleep, output changes, and model selection preserve progress.")
     }
 
     private static func requestID(in line: String) -> String {

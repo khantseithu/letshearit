@@ -4,6 +4,21 @@ import CoreAudio
 import Darwin
 import Foundation
 
+enum LocalSpeechModel: String, CaseIterable {
+    case kokoro, chatterbox
+
+    var label: String { self == .kokoro ? "Kokoro" : "Chatterbox Turbo" }
+    var repository: String { self == .kokoro ? "mlx-community/Kokoro-82M-bf16" : "mlx-community/chatterbox-turbo-fp16" }
+    var revision: String {
+        self == .kokoro ? "a71e4d38b236d968966a2002c4c895dbd12b1c3c" : "b2d0a13aa7cfff0a06d9acb247ae91c8f19a6d75"
+    }
+    var downloadSize: Int64 { self == .kokoro ? 389_410_807 : 3_482_492_803 }
+    var voices: [String] {
+        self == .kokoro ? ["af_heart", "af_bella", "af_nicole", "am_adam", "bf_emma", "bm_george"] : ["chatterbox_default"]
+    }
+    static func forVoice(_ voice: String) -> Self { voice == "chatterbox_default" ? .chatterbox : .kokoro }
+}
+
 @MainActor
 final class LocalSpeechWorker: ObservableObject {
     struct Event {
@@ -26,6 +41,7 @@ final class LocalSpeechWorker: ObservableObject {
     @Published private(set) var modelDestination = ""
     @Published private(set) var transferProgress: Double?
     @Published private(set) var isInstallingRuntime = false
+    @Published private(set) var selectedModel: LocalSpeechModel = .kokoro
     var onEvent: ((Event) -> Void)?
     private var process: Process?
     private var stoppingWorker = false
@@ -33,6 +49,7 @@ final class LocalSpeechWorker: ObservableObject {
     private var outputPipe: Pipe?
     private var outputReadTask: Task<Void, Never>?
     private var pendingOutput = Data()
+    private var workerGeneration = UUID()
 
     init() {
         modelDestination = Self.expectedModelDestination()
@@ -59,7 +76,7 @@ final class LocalSpeechWorker: ObservableObject {
     var isRuntimeInstalled: Bool { FileManager.default.isExecutableFile(atPath: python.path) }
     var modelLocationLabel: String { modelDestination.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
-    private static func expectedModelDestination() -> String {
+    private static func expectedModelDestination(_ model: LocalSpeechModel = .kokoro) -> String {
         let environment = ProcessInfo.processInfo.environment
         let home = NSHomeDirectory()
         let defaultCache = URL(fileURLWithPath: environment["XDG_CACHE_HOME"] ?? "\(home)/.cache")
@@ -69,9 +86,20 @@ final class LocalSpeechWorker: ObservableObject {
         let legacyCache = environment["HUGGINGFACE_HUB_CACHE"] ?? hfHome.appending(path: "hub").path
         let cachePath = NSString(string: environment["HF_HUB_CACHE"] ?? legacyCache).expandingTildeInPath
         return URL(fileURLWithPath: cachePath, isDirectory: true)
-            .appending(path: "models--mlx-community--Kokoro-82M-bf16", directoryHint: .isDirectory)
+            .appending(path: "models--" + model.repository.replacingOccurrences(of: "/", with: "--"), directoryHint: .isDirectory)
             .appending(path: "snapshots", directoryHint: .isDirectory)
-            .appending(path: "a71e4d38b236d968966a2002c4c895dbd12b1c3c").path
+            .appending(path: model.revision).path
+    }
+
+    func selectModel(_ model: LocalSpeechModel) {
+        guard selectedModel != model else { return }
+        stop()
+        selectedModel = model
+        isModelInstalled = false
+        modelSizeBytes = model.downloadSize
+        modelDestination = Self.expectedModelDestination(model)
+        state = isRuntimeInstalled ? "Runtime installed · voice model not downloaded" : "Runtime not installed"
+        checkModel()
     }
 
     func installRuntime() {
@@ -149,6 +177,7 @@ final class LocalSpeechWorker: ObservableObject {
 
     func stop() {
         stoppingWorker = true
+        workerGeneration = UUID()
         if process?.isRunning == true {
             send(["command": "quit"])
             process?.terminate()
@@ -158,6 +187,7 @@ final class LocalSpeechWorker: ObservableObject {
         outputReadTask?.cancel()
         outputReadTask = nil
         outputPipe = nil
+        pendingOutput.removeAll()
         isReady = false
         transferProgress = nil
         state = isModelInstalled ? "Voice model installed · ready to load" :
@@ -167,6 +197,8 @@ final class LocalSpeechWorker: ObservableObject {
 
     private func startIfNeeded() throws {
         if process?.isRunning == true { return }
+        workerGeneration = UUID()
+        pendingOutput.removeAll()
         stoppingWorker = false
         let worker = (bundledRuntime ?? root).appending(path: "Scripts/tts_worker.py")
         guard FileManager.default.isExecutableFile(atPath: python.path), FileManager.default.fileExists(atPath: worker.path) else {
@@ -183,20 +215,21 @@ final class LocalSpeechWorker: ObservableObject {
         process.standardError = FileHandle.standardError
         let outputHandle = outputPipe.fileHandleForReading
         let outputDescriptor = outputHandle.fileDescriptor
+        let generation = workerGeneration
         outputReadTask = Task.detached(priority: .userInitiated) { [weak self] in
             while !Task.isCancelled {
                 var bytes = [UInt8](repeating: 0, count: 64 * 1_024)
                 let count = bytes.withUnsafeMutableBytes { Darwin.read(outputDescriptor, $0.baseAddress, $0.count) }
                 if count == 0 {
-                    await self?.outputEnded()
+                    await self?.outputEnded(generation: generation)
                     break
                 }
                 if count < 0 {
                     if errno == EINTR { continue }
-                    await self?.outputEnded()
+                    await self?.outputEnded(generation: generation)
                     break
                 }
-                await self?.consume(Data(bytes.prefix(count)))
+                await self?.consume(Data(bytes.prefix(count)), generation: generation)
             }
         }
         process.terminationHandler = { [weak self] _ in
@@ -224,16 +257,20 @@ final class LocalSpeechWorker: ObservableObject {
         state = "Starting local voice…"
     }
 
-    private func outputEnded() {
+    private func outputEnded(generation: UUID) {
+        guard generation == workerGeneration else { return }
         outputReadTask = nil
     }
 
     private func send(_ payload: [String: String]) {
+        var payload = payload
+        payload["model"] = selectedModel.rawValue
         guard let data = try? JSONSerialization.data(withJSONObject: payload), let input else { return }
         try? input.write(contentsOf: data + Data([0x0a]))
     }
 
-    private func consume(_ data: Data) {
+    private func consume(_ data: Data, generation: UUID) {
+        guard generation == workerGeneration else { return }
         pendingOutput.append(data)
         while let newline = pendingOutput.firstIndex(of: 0x0a) {
             let line = pendingOutput.prefix(upTo: newline)

@@ -233,5 +233,87 @@ class WorkerErrorTests(unittest.TestCase):
             self.assertEqual(Path(event["path"]).read_bytes(), b"complete wav")
 
 
+class ChatterboxTests(unittest.TestCase):
+    def test_cross_model_voice_is_rejected_before_loading(self):
+        with patch.object(tts_worker, "ensure_model") as load:
+            with self.assertRaisesRegex(ValueError, "not available for this model"):
+                tts_worker.generate({"model": "chatterbox", "voice": "af_heart"})
+            load.assert_not_called()
+
+    def test_incomplete_auxiliary_snapshot_is_not_installed(self):
+        hub = ModuleType("huggingface_hub")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            primary = root / "primary"
+            auxiliary = root / "auxiliary"
+            primary.mkdir()
+            auxiliary.mkdir()
+            for name in tts_worker.CHATTERBOX_FILES:
+                (primary / name).write_bytes(b"asset")
+            calls = []
+
+            def snapshot(**kwargs):
+                calls.append(kwargs)
+                return primary if kwargs["repo_id"] == tts_worker.CHATTERBOX_ID else auxiliary
+
+            hub.snapshot_download = snapshot
+            with patch.dict(sys.modules, {"huggingface_hub": hub}):
+                with self.assertRaisesRegex(RuntimeError, "incomplete"):
+                    tts_worker.model_snapshots("chatterbox", False)
+                (auxiliary / "model.safetensors").write_bytes(b"weights")
+                self.assertEqual(tts_worker.model_snapshots("chatterbox", False), [primary, auxiliary])
+            self.assertTrue(all(call["local_files_only"] for call in calls))
+            self.assertEqual(calls[-2]["revision"], tts_worker.CHATTERBOX_REVISION)
+            self.assertEqual(calls[-1]["revision"], tts_worker.S3_REVISION)
+
+    def test_download_loads_offline_and_reports_both_asset_sizes(self):
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            primary = Path(directory) / "primary"
+            auxiliary = Path(directory) / "auxiliary"
+            primary.mkdir()
+            auxiliary.mkdir()
+            (primary / "weights").write_bytes(b"12345")
+            (auxiliary / "weights").write_bytes(b"123")
+
+            def load(_primary, _auxiliary):
+                self.assertEqual(os.environ["HF_HUB_OFFLINE"], "1")
+                self.assertEqual(os.environ["TRANSFORMERS_OFFLINE"], "1")
+                return SimpleNamespace()
+
+            with patch.object(tts_worker, "model", None), patch.object(tts_worker, "loaded_model_key", "kokoro"), \
+                    patch.object(tts_worker, "model_snapshots", return_value=[primary, auxiliary]), \
+                    patch.object(tts_worker, "load_chatterbox", side_effect=load), \
+                    patch.object(tts_worker, "emit", events.append):
+                tts_worker.ensure_model(download=True, model_key="chatterbox")
+            self.assertEqual(events[-1]["sizeBytes"], 8)
+            self.assertEqual(events[-1]["voices"], ["chatterbox_default"])
+
+    def test_default_voice_routes_to_chatterbox_and_preserves_long_sentence(self):
+        passages = []
+
+        class ReadyModel:
+            def generate(self, text):
+                passages.append(text)
+                yield SimpleNamespace(audio=np.array([0.1, 0.2]), sample_rate=24_000)
+
+        mlx_core = ModuleType("mlx.core")
+        mlx_core.eval = lambda _audio: None
+        text = " ".join(["A long sentence needs every word preserved"] * 30) + "."
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.dict(sys.modules, {"mlx.core": mlx_core}), \
+                patch.object(tts_worker, "model", ReadyModel()), \
+                patch.object(tts_worker, "loaded_model_key", "chatterbox"):
+            event = tts_worker.generate({"voice": "chatterbox_default", "text": text,
+                                         "outputDirectory": directory, "id": "long"})
+            import soundfile as sf
+            audio, rate = sf.read(event["path"])
+            self.assertEqual(rate, 24_000)
+            self.assertEqual(len(audio), len(passages) * 2)
+        self.assertGreater(len(passages), 1)
+        self.assertEqual(" ".join(passages), text)
+        self.assertTrue(all(len(passage) <= 400 for passage in passages))
+
+
 if __name__ == "__main__":
     unittest.main()

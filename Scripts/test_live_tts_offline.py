@@ -17,6 +17,8 @@ class LiveOfflineTTSIntegrationTests(unittest.TestCase):
     def test_installed_model_loads_and_synthesizes_with_network_disabled(self):
         python = ROOT / ".venv" / "bin" / "python"
         worker = ROOT / "Scripts" / "tts_worker.py"
+        model_key = os.environ.get("LETSHEARIT_LIVE_MODEL", "kokoro")
+        voice = "chatterbox_default" if model_key == "chatterbox" else "af_heart"
         environment = os.environ.copy()
         environment.pop("HF_HUB_OFFLINE", None)
         environment.pop("TRANSFORMERS_OFFLINE", None)
@@ -26,7 +28,10 @@ class LiveOfflineTTSIntegrationTests(unittest.TestCase):
                 tempfile.TemporaryFile(mode="w+b") as diagnostics:
             injection = Path(directory) / "sitecustomize.py"
             injection.write_text(
-                "import builtins, errno, os, sys\n"
+                "import builtins, errno, os, sys, socket\n"
+                "def deny_network(*args, **kwargs): raise RuntimeError('Network access is disabled for this test.')\n"
+                "socket.socket.connect = deny_network\n"
+                "socket.create_connection = deny_network\n"
                 "original_import = builtins.__import__\n"
                 "def intercepted_import(name, globals=None, locals=None, fromlist=(), level=0):\n"
                 "    module = original_import(name, globals, locals, fromlist, level)\n"
@@ -63,6 +68,7 @@ class LiveOfflineTTSIntegrationTests(unittest.TestCase):
             reader.start()
 
             def send(command):
+                command.setdefault("model", model_key)
                 process.stdin.write(json.dumps(command) + "\n")
                 process.stdin.flush()
 
@@ -91,7 +97,7 @@ class LiveOfflineTTSIntegrationTests(unittest.TestCase):
                 output_directory = Path(directory) / "Audio"
                 send({"command": "generate", "id": "injected-disk-full",
                       "text": "A short sentence synthesized without network access.",
-                      "voice": "af_heart", "outputDirectory": str(output_directory)})
+                      "voice": voice, "outputDirectory": str(output_directory)})
                 ready = False
                 injected_error = None
                 while injected_error is None:
@@ -110,7 +116,7 @@ class LiveOfflineTTSIntegrationTests(unittest.TestCase):
 
                 send({"command": "generate", "id": "offline-validation-retry",
                       "text": "A short sentence synthesized without network access.",
-                      "voice": "af_heart", "outputDirectory": str(output_directory)})
+                      "voice": voice, "outputDirectory": str(output_directory)})
                 audio = None
                 while audio is None:
                     event = next_event()

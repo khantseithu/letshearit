@@ -21,7 +21,7 @@ final class LibraryModel: ObservableObject {
 
     let worker = LocalSpeechWorker()
     let player = SpeechPlayer()
-    let voices = ["af_heart", "af_bella", "af_nicole", "am_adam", "bf_emma", "bm_george"]
+    var voices: [String] { worker.selectedModel.voices }
     private let store: LibraryStore?
     private var observations = Set<AnyCancellable>()
     private var wantsPlayback = false
@@ -69,6 +69,7 @@ final class LibraryModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.pauseForSleep() }
             .store(in: &observations)
+        if let book = selectedBook { worker.selectModel(.forVoice(book.voice)) }
         worker.checkModel()
         restoreMissingCovers()
     }
@@ -160,6 +161,7 @@ final class LibraryModel: ObservableObject {
                 UserDefaults.standard.set(book.id.uuidString, forKey: "selectedBookID")
             }
             currentSentence = selectedBook?.progress ?? 0
+            if let book = selectedBook { stopWorkerIfChangingModel(for: book.voice) }
             extractionPreview = nil
             pendingImportURL = nil
         } catch { errorMessage = localizedMessage(for: error) }
@@ -170,6 +172,7 @@ final class LibraryModel: ObservableObject {
         cancelObsoleteRequests(keeping: [])
         selectedBookID = book.id
         currentSentence = book.progress
+        stopWorkerIfChangingModel(for: book.voice)
         UserDefaults.standard.set(book.id.uuidString, forKey: "selectedBookID")
     }
 
@@ -206,14 +209,34 @@ final class LibraryModel: ObservableObject {
     }
 
     func changeVoice(_ voice: String) {
-        guard var book = selectedBook, voices.contains(voice) else { return }
+        guard var book = selectedBook, LocalSpeechModel.allCases.contains(where: { $0.voices.contains(voice) }) else { return }
         stopPlayerAndDiscardPreview()
         invalidatePreview()
         cancelObsoleteRequests(keeping: [])
+        stopWorkerIfChangingModel(for: voice)
         book.voice = voice
         replace(book)
         try? store?.update(book)
         if wantsPlayback { player.stop(); playCurrentSentence() }
+    }
+
+    func changeSpeechModel(_ model: LocalSpeechModel) {
+        guard worker.selectedModel != model else { return }
+        if selectedBook != nil {
+            changeVoice(model.voices[0])
+        } else {
+            pause()
+            stopWorker()
+            worker.selectModel(model)
+        }
+    }
+
+    private func stopWorkerIfChangingModel(for voice: String) {
+        let model = LocalSpeechModel.forVoice(voice)
+        guard worker.selectedModel != model else { return }
+        pause()
+        stopWorker()
+        worker.selectModel(model)
     }
 
     func changeSpeed(_ value: Float) {
@@ -432,7 +455,9 @@ final class LibraryModel: ObservableObject {
 
     private func cacheKey(_ text: String, voice: String) -> String {
         let normalizedText = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let input = "text-processing-v1|mlx-community/Kokoro-82M-bf16@a71e4d38b236d968966a2002c4c895dbd12b1c3c|\(voice)|speed=1.0|\(normalizedText)"
+        let model = LocalSpeechModel.forVoice(voice)
+        let settings = model == .kokoro ? "speed=1.0" : "default-voice|temperature=0.8|s3=e0c9886f0e1c35ae85b1f27277416fb19fc72bec"
+        let input = "text-processing-v1|\(model.repository)@\(model.revision)|\(voice)|\(settings)|\(normalizedText)"
         return SHA256.hash(data: Data(input.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 

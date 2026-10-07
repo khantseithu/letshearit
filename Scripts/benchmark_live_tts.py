@@ -47,6 +47,8 @@ class LiveTTSPerformanceBenchmark(unittest.TestCase):
     def test_warm_model_sustains_more_than_two_times_audio_rate_offline(self):
         python = ROOT / ".venv" / "bin" / "python"
         worker = ROOT / "Scripts" / "tts_worker.py"
+        model_key = os.environ.get("LETSHEARIT_LIVE_MODEL", "kokoro")
+        voice = "chatterbox_default" if model_key == "chatterbox" else "af_heart"
         environment = os.environ.copy()
         environment["HF_HUB_OFFLINE"] = "1"
         environment["TRANSFORMERS_OFFLINE"] = "1"
@@ -55,7 +57,7 @@ class LiveTTSPerformanceBenchmark(unittest.TestCase):
         for group, sentences in (("short", SHORT), ("ordinary", ORDINARY), ("long", LONG)):
             for index, text in enumerate(sentences):
                 requests.append({"command": "generate", "id": f"bench-{group}-{index}",
-                                 "text": text, "voice": "af_heart"})
+                                 "text": text, "voice": voice, "model": model_key})
 
         with tempfile.TemporaryDirectory(prefix="letshearit-tts-benchmark-") as directory, \
                 tempfile.TemporaryFile(mode="w+b") as diagnostics:
@@ -121,6 +123,7 @@ class LiveTTSPerformanceBenchmark(unittest.TestCase):
                 throughput = audio_duration / warm_wall
                 inter_result_gaps = [later - earlier for earlier, later in zip(audio_times, audio_times[1:])]
                 report = {
+                    "model": model_key,
                     "sentence_count": len(requests),
                     "model_load_and_voice_warmup_seconds": round(ready_at - start, 3),
                     "first_warm_sentence_seconds": round(first_latency, 3),

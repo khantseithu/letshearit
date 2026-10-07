@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Let’s Hear It — Your books. Ready to listen.</title>
+<meta name="description" content="Let’s Hear It is a personal macOS app that turns your EPUBs and text PDFs into natural-sounding speech. Private, offline, on Apple Silicon." />
+<link rel="canonical" href="https://letshearit.vercel.app/" />
+<meta name="theme-color" content="#fbfbfd" />
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Let’s Hear It" />
+<meta property="og:title" content="Let’s Hear It — Your books. Ready to listen." />
+<meta property="og:description" content="Drop in an EPUB or text PDF. Follow along with sentence highlighting while a natural voice reads — entirely on your Mac, even offline." />
+<meta property="og:url" content="https://letshearit.vercel.app/" />
+<meta property="og:image" content="https://letshearit.vercel.app/og-image.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Let’s Hear It for Mac — your books, ready to listen" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Let’s Hear It — Your books. Ready to listen." />
+<meta name="twitter:description" content="Drop in an EPUB or text PDF. Follow along with sentence highlighting while a natural voice reads — entirely on your Mac, even offline." />
+<meta name="twitter:image" content="https://letshearit.vercel.app/og-image.jpg" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Let’s Hear It","applicationCategory":"MultimediaApplication","operatingSystem":"macOS 15 or later","softwareVersion":"0.1.1","url":"https://letshearit.vercel.app/","downloadUrl":"https://github.com/khantseithu/letshearit-updates/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A personal macOS app that turns EPUBs and text PDFs into natural-sounding on-device speech with sentence highlighting."}
+</script>
+<style>
+  :root{
+    --bg:#fbfbfd;
+    --bg2:#f5f5f7;
+    --text:#1d1d1f;
+    --sub:#6e6e73;
+    --line:rgba(0,0,0,.08);
+    --blue:#0071e3;
+    --blue-dark:#0077ed;
+    --card:#fff;
+    --black:#000;
+    --radius:24px;
+    --container:980px;
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",HelveticaNeue,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Monaco,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    letter-spacing:-.01em;
+    overflow-x:hidden;
+    -webkit-text-size-adjust:100%;
+    -webkit-tap-highlight-color:transparent;
+  }
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  /* NAV */
+  .nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:saturate(180%) blur(20px);
+    -webkit-backdrop-filter:saturate(180%) blur(20px);
+    background:rgba(251,251,253,.78);
+    border-bottom:1px solid rgba(0,0,0,.06);
+  }
+  .nav-inner{
+    max-width:var(--container);margin:0 auto;height:52px;
+    display:flex;align-items:center;gap:22px;padding:0 20px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;color:var(--text);font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .brand:hover{text-decoration:none}
+  .brand img{width:24px;height:24px;border-radius:6px;display:block;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+  .brand-mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(180deg,#2dd4ee,#0a7fa3 60%,#065d78);display:grid;place-items:center;color:#fff;font-size:15px}
+  .nav-links{display:flex;gap:22px;margin-left:8px;flex:1}
+  .nav-links a{color:rgba(29,29,31,.8);font-size:12.5px;font-weight:400}
+  .nav-links a:hover{color:#000;text-decoration:none}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;
+    background:var(--blue);color:#fff;border:0;border-radius:980px;
+    padding:10px 22px;font-size:15px;font-weight:500;cursor:pointer;
+    transition:transform .2s,background .2s,box-shadow .2s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:var(--blue-dark);text-decoration:none;box-shadow:0 6px 20px rgba(0,113,227,.35)}
+  .btn:active{transform:scale(.98)}
+  .btn.small{padding:6px 14px;font-size:12.5px}
+  .btn.ghost{background:#e8e8ed;color:var(--blue)}
+  .btn.ghost:hover{background:#dddde3;box-shadow:none}
+  .btn.dark{background:#fff;color:#000}
+  /* HERO */
+  .wrap{max-width:var(--container);margin:0 auto;padding:0 20px}
+  .hero{padding-top:84px;text-align:center}
+  .eyebrow{font-size:21px;font-weight:600;color:#1d1d1f;margin:0 0 8px}
+  .eyebrow span{
+    background:linear-gradient(90deg,#0090ff,#a259ff,#ff5e8a);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  h1.hero-title{
+    font-size:clamp(40px,8.5vw,80px);
+    line-height:.98;letter-spacing:-.045em;font-weight:700;
+    margin:0 auto;max-width:780px;
+    text-wrap:balance;
+  }
+  h1.hero-title .grad{
+    background:linear-gradient(180deg,#1d1d1f 20%,#6e6e73);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .hero-sub{
+    font-size:clamp(18px,2.4vw,24px);line-height:1.35;color:var(--sub);
+    max-width:680px;margin:22px auto 0;font-weight:400;letter-spacing:-.02em;
+  }
+  .cta-row{display:flex;gap:12px;justify-content:center;margin:28px 0 12px;flex-wrap:wrap}
+  .cta-row .btn{padding:12px 28px;font-size:17px}
+  .link-more{font-size:17px}
+  .fine{font-size:13px;color:#86868b;margin:10px 0 0}
+  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 0}
+  .pill{
+    font-size:12.5px;color:#424245;background:#f5f5f7;border:1px solid rgba(0,0,0,.06);
+    padding:7px 12px;border-radius:980px;display:inline-flex;align-items:center;gap:6px;
+  }
+  /* MAC WINDOW */
+  .stage{perspective:1600px;margin:54px auto 0;max-width:var(--container);padding:0 20px 10px}
+  .mac{
+    background:#fff;border-radius:18px;overflow:hidden;text-align:left;
+    box-shadow:0 30px 80px rgba(0,0,0,.18),0 2px 0 rgba(255,255,255,.6) inset,0 0 0 .5px rgba(0,0,0,.12);
+    transform:rotateX(8deg) scale(1);transform-origin:top center;
+    transition:transform .8s cubic-bezier(.2,.7,.2,1);
+    border:1px solid rgba(0,0,0,.08);
+  }
+  .stage.flat .mac{transform:rotateX(0) scale(1)}
+  .titlebar{
+    height:44px;display:flex;align-items:center;padding:0 16px;gap:12px;
+    background:linear-gradient(#f6f6f8,#ececf0);border-bottom:1px solid rgba(0,0,0,.08);
+  }
+  .lights{display:flex;gap:8px}
+  .lights span{width:12px;height:12px;border-radius:50%;display:block;border:.5px solid rgba(0,0,0,.12)}
+  .lights span:nth-child(1){background:#ff5f57}.lights span:nth-child(2){background:#febc2e}.lights span:nth-child(3){background:#28c840}
+  .traffic-title{font-size:13px;color:#6e6e73;font-weight:500;margin-left:6px}
+  .search{margin-left:auto;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;font-size:12.5px;color:#86868b;padding:5px 10px 5px 28px;position:relative;min-width:190px}
+  .search:before{content:"⌕";position:absolute;left:10px;top:4px}
+  .app-body{display:grid;grid-template-columns:250px 1fr;min-height:480px;background:#fff}
+  .sidebar{background:#f5f5f7;border-right:1px solid rgba(0,0,0,.07);padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+  .side-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#86868b;padding:0 8px}
+  .book{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+  .book.active{background:#fff;border-color:rgba(0,0,0,.07);box-shadow:0 4px 16px rgba(0,0,0,.06)}
+  .cover{width:36px;height:50px;border-radius:5px;flex-shrink:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+  .book-meta{min-width:0}
+  .book-meta b{display:block;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book-meta small{font-size:12px;color:#86868b}
+  .progress{height:3px;background:#e8e8ed;border-radius:99px;margin-top:6px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--blue);border-radius:99px}
+  .side-foot{margin-top:auto;background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:12px;padding:10px 11px;font-size:12px;color:#6e6e73}
+  .reader{padding:28px 34px 18px;background:#fff;position:relative}
+  .crumbs{font-size:12.5px;color:#86868b;margin-bottom:10px}
+  .reader h2{font-size:28px;letter-spacing:-.03em;margin:0 0 4px}
+  .reader .author{font-size:14px;color:#86868b;margin-bottom:16px}
+  .para{font-size:16.5px;line-height:1.7;color:#2c2c2e;max-width:62ch}
+  .para p{margin:0 0 14px}
+  .sent{border-radius:6px;padding:2px 4px;margin:-2px -4px;transition:background .3s;cursor:pointer}
+  .sent:hover{background:#f0f7ff}
+  .sent.live{background:linear-gradient(90deg,#ffecb8,#ffe28a);box-shadow:0 1px 0 rgba(0,0,0,.06),0 0 0 1px rgba(255,180,0,.25)}
+  .follow{position:absolute;right:22px;top:22px;font-size:12px;background:rgba(0,0,0,.78);color:#fff;padding:7px 12px;border-radius:980px;backdrop-filter:blur(10px)}
+  /* player */
+  .player{border-top:1px solid rgba(0,0,0,.08);background:rgba(251,251,253,.92);backdrop-filter:blur(20px);padding:12px 18px 14px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+  .p-left{display:flex;align-items:center;gap:12px;min-width:0}
+  .play{width:38px;height:38px;border-radius:50%;background:#1d1d1f;color:#fff;display:grid;place-items:center;border:0;cursor:pointer;font-size:16px}
+  .play:hover{background:#000;transform:scale(1.05)}
+  .wave{display:flex;align-items:center;gap:2.5px;height:28px}
+  .wave i{width:3px;border-radius:99px;background:#c7c7cc;display:block}
+  .wave.playing i{background:var(--blue);animation:eq 1s ease-in-out infinite}
+  @keyframes eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+  .p-mid{text-align:center}
+  .p-mid b{font-size:13px;display:block}
+  .p-mid small{font-size:12px;color:#86868b}
+  .p-right{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .chip{font-size:12.5px;background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:980px;padding:6px 11px;color:#1d1d1f;cursor:pointer}
+  .chip.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+  /* STRIP */
+  .strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;margin-top:26px}
+  .strip-inner{max-width:var(--container);margin:0 auto;padding:18px 20px;display:flex;gap:28px;justify-content:center;flex-wrap:wrap;font-size:14px;color:#424245}
+  .strip-inner strong{color:#000}
+  /* SECTIONS */
+  section.block{padding-top:110px;padding-bottom:110px}
+  .kicker{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);text-align:center;margin:0}
+  h2.big{font-size:clamp(32px,5vw,56px);letter-spacing:-.04em;line-height:1.02;text-align:center;margin:14px auto 14px;max-width:760px}
+  p.lead{font-size:19px;line-height:1.5;color:var(--sub);text-align:center;max-width:680px;margin:0 auto}
+  /* BENTO */
+  .bento{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:54px}
+  .card{
+    background:var(--card);border-radius:var(--radius);padding:28px 26px;overflow:hidden;
+    border:1px solid rgba(0,0,0,.06);box-shadow:0 10px 30px rgba(0,0,0,.06);
+    position:relative;min-height:280px;display:flex;flex-direction:column;
+  }
+  .card.wide{grid-column:span 2}
+  .card.tall{grid-row:span 2}
+  .card h3{font-size:22px;letter-spacing:-.02em;margin:12px 0 8px}
+  .card p{font-size:15px;line-height:1.5;color:#6e6e73;margin:0}
+  .icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#f5f5f7}
+  .card.dark{background:#000;color:#fff;border-color:rgba(255,255,255,.12)}
+  .card.dark .icon{background:#ffd60a;color:#1d1d1f}
+  .card.dark p{color:#a1a1a6}
+  .card.blue{background:linear-gradient(180deg,#0a84ff,#0058d1);color:#fff;border:0}
+  .card.blue p{color:rgba(255,255,255,.82)}
+  .mini-player{margin-top:auto;background:rgba(255,255,255,.14);border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(10px)}
+  .hl-demo{margin-top:18px;background:#f5f5f7;border-radius:14px;padding:16px;font-size:14px;line-height:1.6}
+  .speed-row{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap;align-items:center;min-height:44px}
+  .speed{border:1px solid rgba(0,0,0,.1);background:#fff;border-radius:980px;padding:5px 9px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+  .speed.on{background:#000;color:#fff}
+  .timer-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:auto;min-height:44px;align-items:center}
+  .timer{border-radius:12px;padding:12px 0;text-align:center;background:#f5f5f7;font-size:13px;font-weight:600}
+  .timer.on{background:#000;color:#fff}
+  /* BLACK */
+  .black{background:#000;color:#f5f5f7;border-radius:28px;margin:20px auto;max-width:var(--container);overflow:hidden;position:relative}
+  .black-inner{max-width:var(--container);margin:0 auto;padding:72px 20px}
+  .black h2{color:#fff}
+  .black .lead{color:#a1a1a6}
+  .priv-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:48px}
+  .priv{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:24px}
+  .priv h4{margin:12px 0 8px;font-size:17px}
+  .priv p{margin:0;font-size:14px;line-height:1.55;color:#a1a1a6}
+  .code{font-family:var(--mono);font-size:12.5px;color:#a1a1a6;background:#000;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:14px 16px;margin-top:14px;overflow:auto;white-space:nowrap}
+  .code b{color:#fff}
+  /* VOICES */
+  .voices{display:grid;grid-template-columns:1fr 380px;gap:22px;margin-top:50px;align-items:start}
+  .voice-list{display:flex;flex-direction:column;gap:10px}
+  .voice{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:14px 16px;cursor:pointer;transition:all .2s}
+  .voice:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.08)}
+  .voice.on{border-color:#0071e3;box-shadow:0 10px 30px rgba(0,113,227,.18)}
+  .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex-shrink:0}
+  .voice b{font-size:15px;display:block}
+  .voice small{font-size:13px;color:#86868b}
+  .vplay{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#f5f5f7;display:grid;place-items:center;border:0;cursor:pointer}
+  .voice.on .vplay{background:#0071e3;color:#fff}
+  .voice-detail{background:#000;color:#fff;border-radius:20px;padding:26px;position:sticky;top:72px}
+  .bars{display:flex;gap:4px;align-items:end;height:84px;margin:18px 0}
+  .bars i{flex:1;background:linear-gradient(180deg,#5e5ce6,#0a84ff);border-radius:99px;min-height:8px}
+  .bars.live i{animation:eq 1.1s ease-in-out infinite}
+  /* STEPS */
+  .steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-top:50px}
+  .step{border-top:2px solid #d2d2d7;padding-top:18px}
+  .step b.num{font-size:13px;color:#86868b}
+  .step h4{font-size:19px;margin:8px 0 8px;letter-spacing:-.02em}
+  .step p{font-size:15px;color:#6e6e73;line-height:1.5;margin:0}
+  /* SPECS */
+  .specs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:44px}
+  .spec{background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:18px;padding:22px}
+  .spec h4{margin:0 0 10px;font-size:15px}
+  .spec ul{margin:0;padding:0;list-style:none;font-size:14px;color:#515154;line-height:1.9}
+  .spec li{border-top:1px solid #f0f0f2;padding:8px 0;display:flex;justify-content:space-between;gap:12px}
+  .spec li span:last-child{color:#1d1d1f;font-weight:600;text-align:right}
+  /* FAQ */
+  .faq{max-width:680px;margin:36px auto 0}
+  details{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:0;margin-bottom:10px;overflow:hidden}
+  summary{padding:18px 20px;cursor:pointer;font-size:16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary:after{content:"+";font-size:22px;font-weight:300;color:#86868b}
+  details[open] summary:after{content:"–"}
+  details p{padding:0 20px 18px;margin:0;font-size:15px;line-height:1.6;color:#515154}
+  /* FINAL */
+  .final{text-align:center;padding:120px 20px 90px}
+  .appicon{width:120px;height:120px;border-radius:28px;margin:0 auto;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25);background:#0aa0c8}
+  .appicon img{width:100%;height:100%;object-fit:cover;display:block}
+  .final h2{font-size:clamp(36px,6vw,64px);letter-spacing:-.045em;line-height:.95;margin:28px 0 14px}
+  /* FOOTER */
+  footer{border-top:1px solid var(--line);background:#f5f5f7;font-size:12.5px;color:#6e6e73}
+  .foot{max-width:var(--container);margin:0 auto;padding:26px 20px 40px}
+  .foot-grid{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  /* REAL SCREENSHOTS */
+  .shot-hero{margin:54px auto 0;max-width:var(--container);padding:0 20px 10px}
+  .shot-frame{
+    background:#fff;border-radius:18px;overflow:hidden;
+    border:1px solid rgba(0,0,0,.1);
+    box-shadow:0 30px 80px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08);
+  }
+  .shot-frame img{display:block;width:100%;height:auto;background:#f5f5f7}
+  .shot-cap{font-size:13px;color:#86868b;text-align:center;margin:14px 0 0;line-height:1.5}
+  .shot-card{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+  .shot-card img{display:block;width:100%;height:auto}
+  .shot-card figcaption{padding:14px 18px;font-size:13.5px;color:#6e6e73;line-height:1.5;border-top:1px solid rgba(0,0,0,.06)}
+  .shot-card figcaption b{color:#1d1d1f}
+  .gallery{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:48px;align-items:start}
+  /* reveal */
+  .rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+  .rv.in{opacity:1;transform:none}
+  @media(prefers-reduced-motion:reduce){
+    .rv{opacity:1;transform:none;transition:none}
+    html{scroll-behavior:auto}
+    .wave.playing i,.bars.live i{animation:none}
+  }
+  @media(max-width:860px){
+    .nav-inner{height:54px;gap:12px;padding:0 20px;padding-left:calc(20px + env(safe-area-inset-left));padding-right:calc(20px + env(safe-area-inset-right))}
+    .shot-hero{margin:36px auto 0;padding:0 20px}
+    .shot-frame{border-radius:14px}
+    .shot-cap{font-size:12.5px;margin:12px auto 0;max-width:340px}
+    .gallery{grid-template-columns:1fr;margin-top:36px;gap:16px}
+    .nav-links{display:none}
+    .brand{font-size:13.5px}
+    .btn.small{padding:7px 15px;font-size:13px;min-height:34px}
+    .wrap{padding:0 20px}
+    .hero{padding-top:60px}
+    h1.hero-title{letter-spacing:-.035em;line-height:1.02}
+    .cta-row{flex-direction:column;align-items:stretch;gap:12px;margin:26px 0 14px}
+    .cta-row .btn{width:100%;min-height:50px;font-size:17px;padding:13px 24px}
+    .link-more{align-self:center !important;padding:8px;min-height:44px;display:inline-flex;align-items:center}
+    .fine{line-height:1.6;margin:12px auto 0;max-width:340px;padding:0}
+    .badges{margin:16px 0 0;gap:8px}
+    .strip{margin-top:36px}
+    .strip-inner{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px;font-size:13px;line-height:1.45;text-align:left}
+    section.block{padding-top:80px;padding-bottom:80px}
+    h2.big{letter-spacing:-.03em;line-height:1.08;margin:12px auto}
+    p.lead{font-size:17px;line-height:1.55;padding:0 2px}
+    .bento{grid-template-columns:1fr;gap:16px;margin-top:40px}
+    .card{padding:24px 22px;min-height:0;border-radius:22px}
+    .card.wide{grid-column:span 1}
+    .card h3{font-size:20px;margin:14px 0 8px}
+    .hl-demo{font-size:13.5px;padding:16px;margin-top:20px;line-height:1.65}
+    .mini-player{margin-top:20px;padding:16px}
+    .speed-row{gap:8px;margin-top:18px}
+    .speed{padding:9px 14px;min-height:38px}
+    .timer-grid{margin-top:18px;gap:8px}
+    .timer{padding:14px 0}
+    .black{border-radius:22px;margin:0 20px}
+    .black-inner{padding:72px 20px}
+    #how{margin:0 20px !important;border-radius:22px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+    .priv-grid,.voices,.steps,.specs{grid-template-columns:1fr}
+    .priv-grid{gap:12px;margin-top:36px}
+    .priv{padding:22px;border-radius:18px}
+    .code{white-space:pre-wrap;word-break:break-word;font-size:11.5px;line-height:1.65;padding:16px;margin-top:12px}
+    .voices{gap:16px;margin-top:36px}
+    .voice{padding:14px;gap:12px;border-radius:16px;min-height:64px}
+    .avatar{width:40px;height:40px;font-size:15px}
+    .voice b{font-size:14px}
+    .voice small{font-size:12px}
+    .vplay{width:40px;height:40px;flex-shrink:0}
+    .voice-detail{position:static;border-radius:20px}
+    #voiceName{font-size:18px}
+    .bars{height:64px;margin:14px 0}
+    .steps{margin-top:40px}
+    .step{padding:20px 0 24px}
+    .specs{gap:12px;margin-top:36px}
+    .spec{padding:20px;border-radius:18px}
+    .spec li{flex-wrap:wrap;gap:4px}
+    .faq{margin-top:32px}
+    details{margin-bottom:12px}
+    summary{padding:18px 16px;font-size:15px;min-height:56px}
+    details p{padding:0 16px 18px;font-size:14px;line-height:1.65}
+    .final{padding:88px 20px 72px}
+    .appicon{width:96px;height:96px;border-radius:24px}
+    .foot{padding:22px 18px calc(28px + env(safe-area-inset-bottom))}
+    .foot-grid{flex-direction:column;gap:14px}
+  }
+  @media(max-width:380px){
+    h1.hero-title{font-size:38px}
+    .hero-sub{font-size:17px}
+    .strip-inner{grid-template-columns:1fr}
+    .timer-grid{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="AppLogo.png" alt="Let’s Hear It icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
+      <span class="brand-mark" style="display:none">◖</span>
+      Let’s Hear It
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#voices">Voices</a>
+      <a href="#how">How it works</a>
+      <a href="#specs">Specs</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn small" href="https://github.com/khantseithu/letshearit-updates/releases/latest" style="margin-left:auto">Download</a>
+  </div>
+</nav>
+
+<div id="top" class="wrap hero">
+  <p class="eyebrow">Let’s Hear It <span>for Mac</span></p>
+  <h1 class="hero-title"><span class="grad">Your books.</span><br/>Ready to listen.</h1>
+  <p class="hero-sub">Drop in an EPUB or text PDF. Follow along with sentence highlighting while a natural voice reads — entirely on your Mac, even offline.</p>
+  <div class="cta-row">
+    <a class="btn" href="https://github.com/khantseithu/letshearit-updates/releases/latest">Download for Mac</a>
+    <a class="link-more" href="#how" style="align-self:center">See how it works ›</a>
+  </div>
+  <p class="fine">Free • Requires Apple Silicon Mac with macOS 15 or later • ~389 MB voice download on first setup</p>
+  <div class="badges">
+    <span class="pill">100% on-device speech</span>
+    <span class="pill">No accounts</span>
+    <span class="pill">No telemetry</span>
+    <span class="pill">EPUB + text PDF</span>
+  </div>
+</div>
+
+<figure class="shot-hero rv in" id="stage" style="margin-bottom:0">
+  <div class="shot-frame">
+    <img src="screenshots/reader.jpg" alt="Library and reader with three demo books and the current sentence highlighted" loading="eager" />
+  </div>
+  <figcaption class="shot-cap">Library and reader — covers, sentence highlighting, saved progress, and playback in one window. Captured from v0.1.1 with sample books.</figcaption>
+</figure>
+
+<div class="strip">
+  <div class="strip-inner">
+    <div><strong>10 sec</strong> warm start target</div>
+    <div><strong>0.75× – 2×</strong> pitch-preserving speed</div>
+    <div><strong>6 voices</strong> American + British English</div>
+    <div><strong>Offline</strong> after one download</div>
+  </div>
+</div>
+
+<section class="block wrap rv" id="features">
+  <p class="kicker">Features</p>
+  <h2 class="big">Made for listening.<br/>Designed for reading.</h2>
+  <p class="lead">A quiet, native Mac interface. Library on the left. Text in the middle. A compact player that’s always there — even when the window closes.</p>
+
+  <div class="bento">
+    <div class="card wide dark">
+      <div class="icon">✎</div>
+      <h3>Highlighting follows what you hear</h3>
+      <p>Not an estimate. The highlight advances when audio is actually played — driven by measured per-sentence duration. Click any sentence to jump there.</p>
+      <div class="hl-demo" style="color:#1d1d1f"><span class="sent live">“Are you quite sure,” she asked,</span> <span class="sent">“that this is what you truly want?”</span> <span style="color:#86868b;font-size:12.5px;display:block;margin-top:10px">● Playing • Heart · American • Ch. 12</span></div>
+    </div>
+    <div class="card blue">
+      <div class="icon" style="background:rgba(255,255,255,.2)">♪</div>
+      <h3>Natural voices, on-device</h3>
+      <p>Kokoro-82M through MLX Audio on Apple Silicon. Preview voices, pick one per book. Change mid-sentence — it restarts cleanly, never stale audio.</p>
+      <div class="mini-player"><button class="play" style="background:#fff;color:#000;width:32px;height:32px;font-size:13px">▶</button><div class="wave playing" style="flex:1"><i style="height:18px"></i><i style="height:26px"></i><i style="height:12px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:28px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:10px"></i><i style="height:24px"></i></div></div>
+    </div>
+    <div class="card">
+      <div class="icon">⧖</div>
+      <h3>0.75× to 2×, pitch intact</h3>
+      <p>Speed up without chipmunks. Speed is remembered globally; voice is remembered per book.</p>
+      <div class="speed-row"><span class="speed">0.75×</span><span class="speed">1×</span><span class="speed on">1.25×</span><span class="speed">1.5×</span><span class="speed">2×</span></div>
+    </div>
+    <div class="card">
+      <div class="icon">☾</div>
+      <h3>Sleep timer that stops everything</h3>
+      <p>15, 30, 60 minutes or Off. When it expires, playback and background generation stop at the current sentence.</p>
+      <div class="timer-grid"><div class="timer">15</div><div class="timer on">30</div><div class="timer">60</div><div class="timer">Off</div></div>
+    </div>
+    <div class="card">
+      <div class="icon">↺</div>
+      <h3>Resume exactly where you left off</h3>
+      <p>Relaunch and you’re back at the start of the last active sentence. Progress saves during playback, on pause, and on shutdown.</p>
+      <p style="margin-top:auto;min-height:44px;display:flex;align-items:center;font-family:var(--mono);font-size:12.5px;background:#f5f5f7;border-radius:10px;padding:10px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">progress → book_41 / ch_12 / sent_87 ✓</p>
+    </div>
+  </div>
+</section>
+
+<div class="black rv" id="privacy">
+  <div class="black-inner">
+    <p class="kicker" style="color:#2997ff">Privacy</p>
+    <h2 class="big">Your books never leave your Mac.</h2>
+    <p class="lead">No accounts. No cloud sync. No telemetry. Book files, extracted text, generated speech, and progress stay in Application Support on your machine.</p>
+    <div class="priv-grid">
+      <div class="priv"><div style="font-size:22px">⬢</div><h4>Local inference</h4><p>Kokoro runs via a local Python worker over stdin/stdout. No HTTP server. The worker stops when you Quit.</p></div>
+      <div class="priv"><div style="font-size:22px">◍</div><h4>Offline after setup</h4><p>One explicit download (~389 MB + runtime). After that, import, voice preview, synthesis, and playback work with networking disabled.</p></div>
+      <div class="priv"><div style="font-size:22px">◎</div><h4>Separate cache</h4><p>Models live apart from generated audio. Audio cache defaults to 2 GB, LRU-evicted, never taking your books or progress with it.</p></div>
+    </div>
+  </div>
+</div>
+
+<section class="block wrap rv" id="voices">
+  <p class="kicker">Voices</p>
+  <h2 class="big">Find one you can listen to for hours.</h2>
+  <p class="lead">Six bundled English voices. American and British. Default is Heart · American. Tap play on any voice to hear it — the same on-device Kokoro voices the app uses. Comfort is a listening judgment, not a benchmark.</p>
+  <div class="voices">
+    <div class="voice-list" id="voiceList">
+      <div class="voice on" data-v="Heart · American — af_heart" data-audio="audio/voice-af_heart.mp3"><div class="avatar" style="background:linear-gradient(180deg,#ffb340,#e67e00)">H</div><div><b>Heart · American</b><small>Default • Warm • af_heart</small></div><button class="vplay" aria-label="Preview Heart">▶</button></div>
+      <div class="voice" data-v="Bella · American — af_bella" data-audio="audio/voice-af_bella.mp3"><div class="avatar" style="background:linear-gradient(180deg,#5ac8fa,#0a84ff)">B</div><div><b>Bella · American</b><small>Clear • af_bella</small></div><button class="vplay" aria-label="Preview Bella">▶</button></div>
+      <div class="voice" data-v="Nicole · American — af_nicole" data-audio="audio/voice-af_nicole.mp3"><div class="avatar" style="background:linear-gradient(180deg,#40c8e0,#0b7b95)">N</div><div><b>Nicole · American</b><small>Soft • af_nicole</small></div><button class="vplay" aria-label="Preview Nicole">▶</button></div>
+      <div class="voice" data-v="Adam · American — am_adam" data-audio="audio/voice-am_adam.mp3"><div class="avatar" style="background:linear-gradient(180deg,#5bd786,#14703a)">A</div><div><b>Adam · American</b><small>Steady • am_adam</small></div><button class="vplay" aria-label="Preview Adam">▶</button></div>
+      <div class="voice" data-v="Emma · British — bf_emma" data-audio="audio/voice-bf_emma.mp3"><div class="avatar" style="background:linear-gradient(180deg,#d696ff,#7d3cba)">E</div><div><b>Emma · British</b><small>Bright • bf_emma</small></div><button class="vplay" aria-label="Preview Emma">▶</button></div>
+      <div class="voice" data-v="George · British — bm_george" data-audio="audio/voice-bm_george.mp3"><div class="avatar" style="background:linear-gradient(180deg,#ff6961,#b81f16)">G</div><div><b>George · British</b><small>Deep • bm_george</small></div><button class="vplay" aria-label="Preview George">▶</button></div>
+    </div>
+    <div class="voice-detail" style="padding:0;overflow:hidden">
+      <img src="screenshots/narration.jpg" alt="Narration voice picker with the Heart American voice and a preview button" style="display:block;width:100%;height:auto" loading="lazy" />
+      <div style="padding:20px 22px 22px">
+        <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#86868b">Now previewing</div>
+        <div id="voiceName" style="font-size:19px;font-weight:700;margin-top:6px">Heart · American — af_heart</div>
+        <div class="bars" id="voiceBars" aria-hidden="true" style="height:64px;margin:14px 0 6px"><i style="height:22px"></i><i style="height:44px"></i><i style="height:30px"></i><i style="height:58px"></i><i style="height:36px"></i><i style="height:64px"></i><i style="height:26px"></i><i style="height:50px"></i><i style="height:34px"></i><i style="height:60px"></i><i style="height:24px"></i><i style="height:46px"></i><i style="height:32px"></i><i style="height:54px"></i></div>
+        <div id="voiceStatus" style="font-size:13px;color:#a1a1a6;line-height:1.6;margin-top:8px">“The morning began with a little more light than usual…” — tap a voice to hear it.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block rv" id="how" style="background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:none">
+  <div style="max-width:var(--container);margin:0 auto;padding:0 20px">
+  <p class="kicker">How it works</p>
+  <h2 class="big">Listening in three steps.</h2>
+  <div class="steps">
+    <div class="step"><b class="num">01 — Set up once</b><h4>Download the voice</h4><p>Choose <b>Set up speech</b>, then <b>Download voice</b>. See real size (~389 MB) and destination. Retry if interrupted. Afterwards, everything runs offline.</p></div>
+    <div class="step"><b class="num">02 — Import</b><h4>Drag in a book</h4><p>EPUB or text PDF via Import or drag-and-drop. Files are copied into app storage, so they survive even if the original is moved. Preview extracted text first.</p></div>
+    <div class="step"><b class="num">03 — Listen</b><h4>Press play, follow along</h4><p>First sentence prepares in ~0.14 s warm, playback starts within seconds. Background look-ahead keeps a 30-minute 2× session fed without gaps.</p></div>
+  </div>
+  <div class="gallery">
+    <figure class="shot-card" style="margin:0"><img src="screenshots/reader.jpg" alt="Library and reader with sentence highlighting" loading="lazy" /><figcaption><b>Library and reader.</b> Covers, progress, and the current sentence in one window.</figcaption></figure>
+    <figure class="shot-card" style="margin:0"><img src="screenshots/updates.jpg" alt="Software update preferences with automatic checks and downloads enabled" loading="lazy" /><figcaption><b>Software updates.</b> Daily checks, verified downloads, install and relaunch when ready.</figcaption></figure>
+  </div>
+  </div>
+</section>
+
+<section class="block wrap rv" id="specs">
+  <p class="kicker">Tech specs</p>
+  <h2 class="big">Built for Apple Silicon.</h2>
+  <p class="lead">SwiftUI + PDFKit + AVFoundation up front. MLX Audio + Kokoro-82M in a local worker behind it. SQLite for library, progress, and cache metadata.</p>
+  <div class="specs">
+    <div class="spec"><h4>Requirements</h4><ul>
+      <li><span>Chip</span><span>Apple Silicon</span></li>
+      <li><span>OS</span><span>macOS 15 or later</span></li>
+      <li><span>Formats</span><span>EPUB, text PDF</span></li>
+      <li><span>First download</span><span>~389 MB + runtime</span></li>
+    </ul></div>
+    <div class="spec"><h4>Playback</h4><ul>
+      <li><span>Speed</span><span>0.75× – 2×, pitch-preserving</span></li>
+      <li><span>Timer</span><span>15 / 30 / 60 / Off</span></li>
+      <li><span>Cache</span><span>2 GB default, adjustable</span></li>
+      <li><span>Window closed</span><span>Keeps playing • Quit stops</span></li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="wrap rv" id="faq" style="padding-bottom:90px">
+  <p class="kicker">FAQ</p>
+  <h2 class="big">Answers.</h2>
+  <div class="faq">
+    <details open><summary>Does it work offline?</summary><p>Yes — after the one-time speech setup and voice download. Import, synthesis, seeking, and playback have been verified with networking disabled.</p></details>
+    <details><summary>What books can I import?</summary><p>English EPUBs and text-based PDFs. Scanned/image-only PDFs get an explanatory message — OCR isn’t included. DRM removal isn’t included either.</p></details>
+    <details><summary>Where do my books live?</summary><p>Copied into <span style="font-family:var(--mono)">~/Library/Application Support/LetsHearIt/Books</span>. Deleting a book removes its copy, text, cover, progress, and audio after confirmation.</p></details>
+    <details><summary>What about updates?</summary><p>From 0.1.1 the app checks GitHub Releases daily and installs via Sparkle. Check anytime with <b>Let’s Hear It → Check for Updates…</b></p></details>
+    <details><summary>First launch is blocked — what do I do?</summary><p>This release is ad-hoc signed, not notarized. After trying to open it, go to <b>System Settings → Privacy &amp; Security → Open Anyway</b>, then confirm Open.</p></details>
+  </div>
+</section>
+
+<div class="final rv" style="background:linear-gradient(#fff,#f5f5f7);border-top:1px solid var(--line)">
+  <div class="appicon"><img src="AppLogo.png" alt="Let’s Hear It app icon" onerror="this.parentElement.innerHTML='<div style=font-size:56px;padding:28px>📖</div>'" /></div>
+  <h2>Listen to your first<br/>book in minutes.</h2>
+  <p class="lead">Free download. No account. Your library stays yours.</p>
+  <div class="cta-row"><a class="btn" href="https://github.com/khantseithu/letshearit-updates/releases/latest">Download for Mac</a></div>
+  <p class="fine">Version 0.1.1 • Apple Silicon • macOS 15+ • <a href="https://github.com/khantseithu/letshearit-updates/releases/latest">Release notes</a></p>
+</div>
+
+<footer><div class="foot">
+  <div class="foot-grid">
+    <div>© 2026 Let’s Hear It. Personal listening, on your Mac.</div>
+    <div style="display:flex;gap:18px"><a href="https://github.com/khantseithu/letshearit-updates/releases/latest" style="color:#515154">Download</a><a href="#privacy" style="color:#515154">Privacy</a><a href="#specs" style="color:#515154">Specs</a></div>
+  </div>
+</div></footer>
+
+<script>
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+// speed pills (illustrative)
+document.querySelectorAll('.speed-row .speed').forEach(el=>el.onclick=()=>{
+  document.querySelectorAll('.speed-row .speed').forEach(x=>x.classList.remove('on'));
+  el.classList.add('on');
+});
+// voices — real on-device preview clips
+const vn=document.getElementById('voiceName');
+const vs=document.getElementById('voiceStatus');
+const vb=document.getElementById('voiceBars');
+const vlist=document.querySelectorAll('#voiceList .voice');
+const previewAudio=new Audio();
+previewAudio.preload='auto';
+let currentVoice=null;
+function setPlayIcon(row,playing){const b=row.querySelector('.vplay');if(b)b.textContent=playing?'❚❚':'▶';}
+if(vlist.length&&vn){
+  vlist.forEach(v=>{
+    v.onclick=()=>{
+      if(currentVoice===v){
+        if(previewAudio.paused){previewAudio.play().catch(()=>{});}else{previewAudio.pause();}
+        return;
+      }
+      vlist.forEach(x=>{x.classList.remove('on');setPlayIcon(x,false);});
+      v.classList.add('on');vn.textContent=v.dataset.v;
+      if(v.dataset.audio){
+        currentVoice=v;
+        previewAudio.src=v.dataset.audio;
+        if(vs)vs.textContent='Loading preview…';
+        previewAudio.play().catch(()=>{
+          if(vs)vs.textContent='Preview could not play in this browser.';
+          setPlayIcon(v,false);
+        });
+      }
+    };
+  });
+  previewAudio.addEventListener('playing',()=>{
+    if(currentVoice)setPlayIcon(currentVoice,true);
+    if(vb)vb.classList.add('live');
+    if(vs)vs.textContent='Playing preview — generated with the same on-device Kokoro voice the app uses.';
+  });
+  previewAudio.addEventListener('pause',()=>{
+    if(vb)vb.classList.remove('live');
+    if(currentVoice){setPlayIcon(currentVoice,false);if(vs)vs.textContent='Preview paused.';}
+  });
+  previewAudio.addEventListener('ended',()=>{
+    if(vb)vb.classList.remove('live');
+    if(currentVoice)setPlayIcon(currentVoice,false);
+    if(vs)vs.textContent='“The morning began with a little more light than usual…” — tap a voice to hear it.';
+  });
+  previewAudio.addEventListener('error',()=>{
+    if(vb)vb.classList.remove('live');
+    if(currentVoice)setPlayIcon(currentVoice,false);
+    if(vs)vs.textContent='Preview could not load. Check your connection and try again.';
+  });
+}
+</script>
+</body>
+</html>

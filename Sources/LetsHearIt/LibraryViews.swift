@@ -232,11 +232,24 @@ struct SpeechStatusView: View {
             Text("Narration & Storage")
                 .font(.headline)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Voice model")
-                    .font(.caption.weight(.medium))
-                Text("Kokoro · \(ByteCountFormatter.string(fromByteCount: worker.modelSizeBytes, countStyle: .file))")
+                Picker("Voice model", selection: Binding(
+                    get: { worker.selectedModel },
+                    set: { library.changeSpeechModel($0) }
+                )) {
+                    ForEach(LocalSpeechModel.allCases, id: \.self) { model in
+                        Text(model.label).tag(model)
+                    }
+                }
+                .disabled(isBusy)
+                Text("\(worker.selectedModel.label) · \(ByteCountFormatter.string(fromByteCount: worker.modelSizeBytes, countStyle: .file))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if worker.selectedModel == .chatterbox {
+                    Text("Experimental. Faster playback may pause while audio is prepared.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(worker.modelLocationLabel)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
