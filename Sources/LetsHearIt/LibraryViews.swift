@@ -1,74 +1,410 @@
 import AppKit
 import SwiftUI
 
-struct LibraryRow: View {
-    let book: Book
-
-    private var progress: Double {
-        min(max(Double(book.progress) / Double(max(book.sentences.count, 1)), 0), 1)
-    }
+struct SidebarView: View {
+    @EnvironmentObject private var library: LibraryModel
+    @Environment(WindowUI.self) private var ui
+    @Binding var showingImporter: Bool
 
     var body: some View {
-        HStack(spacing: 11) {
-            BookCover(path: book.coverPath)
-                .frame(width: 42, height: 58)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+            // Sits in the title bar, level with the window controls.
+            HStack {
+                Spacer()
+                SidebarToggle()
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .padding(.top, -26)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(BookTitle.truncated(book.title))
-                    .font(.body.weight(.medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text(book.author.isEmpty ? book.format : "\(book.author) · \(book.format)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                HStack(spacing: 7) {
-                    ProgressView(value: progress)
-                        .tint(ListeningStyle.accent)
-                        .scaleEffect(y: 0.5)
-                        .frame(height: 3)
-                    Text("\(Int(progress * 100))%")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
+            brandHeader
+                .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 22)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    SidebarNavRow(title: "Library", symbol: "books.vertical", count: library.books.count,
+                                  isSelected: ui.route == .library && ui.filter == .all && ui.playlistID == nil) {
+                        ui.showLibrary()
+                    }
+                    SidebarNavRow(title: "Now Playing", symbol: "play", count: nil, isSelected: ui.route == .nowPlaying) {
+                        ui.route = .nowPlaying
+                    }
+                    .disabled(library.selectedBook == nil)
+                    ForEach([LibraryFilter.reading, .finished, .favorites]) { filter in
+                        SidebarNavRow(title: filter.rawValue, symbol: filter.symbol, count: count(filter),
+                                      isSelected: ui.route == .library && ui.filter == filter && ui.playlistID == nil) {
+                            ui.showLibrary(filter)
+                        }
+                    }
+                    SidebarNavRow(title: "Import", symbol: "plus", count: nil, isSelected: false) {
+                        showingImporter = true
+                    }
+                    .disabled(library.isImporting)
+
+                    HStack {
+                        Text("Playlists")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        IconButton(symbol: "plus", label: "New Playlist", size: 13) {
+                            ui.editingPlaylist = Playlist(name: "")
+                        }
+                    }
+                    .padding(.leading, 10).padding(.top, 20).padding(.bottom, 2)
+
+                    if library.playlists.isEmpty {
+                        Text("Group books by topic or mood. Use + to make your first playlist.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                    }
+                    ForEach(library.playlists) { playlist in
+                        SidebarNavRow(title: playlist.name, symbol: playlist.symbol,
+                                      count: library.books.filter { playlist.bookIDs.contains($0.id) }.count,
+                                      isSelected: ui.route == .library && ui.playlistID == playlist.id) {
+                            ui.showLibrary(playlist: playlist.id)
+                        }
+                        .contextMenu {
+                            Button("Edit Playlist…") { ui.editingPlaylist = playlist }
+                            Button("Delete Playlist", role: .destructive) {
+                                if ui.playlistID == playlist.id { ui.showLibrary() }
+                                library.deletePlaylist(playlist.id)
+                            }
+                        }
+                    }
                 }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 12)
+            }
+            .scrollIndicators(.never)
+
+            VoiceCard()
+                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 4)
+        }
+        .background(VisualEffectBackground().ignoresSafeArea())
+    }
+
+    private var brandHeader: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 46, height: 46)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Let’s Hear It")
+                    .font(.system(size: 20, weight: .bold))
+                    .tracking(-0.3)
+                Text("Read. Listen. Learn.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 5)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(book.displayName), \(book.format), \(Int(progress * 100)) percent read")
-        .help(book.displayName)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func count(_ filter: LibraryFilter) -> Int {
+        library.books.filter { book in
+            switch filter {
+            case .all: true
+            case .reading: book.isInProgress
+            case .finished: book.isFinished
+            case .favorites: library.isFavorite(book)
+            }
+        }.count
     }
 }
 
-private struct BookCover: View {
-    let path: String?
+private struct SidebarNavRow: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let title: String
+    let symbol: String
+    let count: Int?
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
-        Group {
-            if let path, let image = NSImage(contentsOfFile: path) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-            } else {
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(ListeningStyle.accent.opacity(0.12))
-                    Rectangle()
-                        .fill(ListeningStyle.accent.opacity(0.42))
-                        .frame(width: 4)
-                    Image(systemName: "book.closed.fill")
-                        .font(.system(size: 17, weight: .regular))
-                        .foregroundStyle(ListeningStyle.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15))
+                    .frame(width: 22)
+                    .foregroundStyle(.primary.opacity(0.75))
+                Text(title).font(.system(size: 14)).lineLimit(1)
+                Spacer()
+                if let count {
+                    Text(count.formatted())
+                        .font(.system(size: 11.5).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 22, minHeight: 20)
+                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
                 }
             }
+            .padding(.horizontal, 10)
+            .frame(height: 38)
+            .background(.primary.opacity(isSelected ? 0.08 : isHovered && isEnabled ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(RoundedRectangle(cornerRadius: 9))
+            .opacity(isEnabled ? 1 : 0.45)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay {
-            RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(.primary.opacity(0.08), lineWidth: 0.5)
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(count.map { "\(title), \($0) books" } ?? title)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Create or edit a playlist's name and symbol.
+struct PlaylistEditor: View {
+    @EnvironmentObject private var library: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State var playlist: Playlist
+
+    private var isNew: Bool { !library.playlists.contains { $0.id == playlist.id } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(isNew ? "New Playlist" : "Edit Playlist").font(.title3.weight(.semibold))
+            TextField("Name", text: $playlist.name, prompt: Text("Tech, Business, Bedtime…"))
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
+                .onSubmit(save)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Icon").font(.callout.weight(.medium))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 8), count: 6), spacing: 8) {
+                    ForEach(PlaylistSymbols.all, id: \.self) { symbol in
+                        Button { playlist.symbol = symbol } label: {
+                            Image(systemName: symbol)
+                                .font(.system(size: 16))
+                                .frame(width: 38, height: 34)
+                                .background(playlist.symbol == symbol ? ListeningStyle.accent.opacity(0.15) : Color.primary.opacity(0.05),
+                                            in: RoundedRectangle(cornerRadius: 8))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .strokeBorder(playlist.symbol == symbol ? ListeningStyle.accent : .clear, lineWidth: 1.5)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))
+                        .accessibilityAddTraits(playlist.symbol == symbol ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(isNew ? "Create" : "Save", action: save)
+                    .buttonStyle(.borderedProminent).tint(ListeningStyle.accent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(playlist.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 340)
+    }
+
+    private func save() {
+        guard !playlist.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        library.savePlaylist(playlist)
+        dismiss()
+    }
+}
+
+/// The compact narration summary pinned to the bottom of the sidebar.
+struct VoiceCard: View {
+    @EnvironmentObject private var library: LibraryModel
+    @Environment(WindowUI.self) private var ui
+    @State private var showingSettings = false
+
+    private var worker: LocalSpeechWorker { library.worker }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: openSettings) {
+                HStack(spacing: 12) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 22, weight: .regular))
+                        .foregroundStyle(worker.isReady ? Color.primary : Color.secondary)
+                        .frame(width: 30)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Voice").font(.system(size: 12.5, weight: .medium))
+                        Text(voiceSummary).font(.system(size: 13)).foregroundStyle(.primary.opacity(0.75))
+                        Text(NarrationStatus.description(for: worker))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Narration settings")
+            .accessibilityLabel("Narration settings, \(voiceSummary), \(NarrationStatus.description(for: worker))")
+            .popover(isPresented: $showingSettings, arrowEdge: .trailing) {
+                ScrollView { NarrationSettings().padding(16) }
+                    .frame(width: 300, height: 460)
+            }
+
+            if !worker.isReady { NarrationSetupControls() }
+        }
+        .padding(12)
+        .background(ListeningStyle.control.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5) }
+        .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
+    }
+
+    private var voiceSummary: String {
+        let voice = library.selectedBook?.voice ?? worker.selectedModel.voices[0]
+        return worker.selectedModel == .chatterbox ? "Chatterbox Turbo" : "\(VoiceName.short(voice)) · Kokoro"
+    }
+
+    private func openSettings() {
+        if library.selectedBook != nil { ui.openAudioSettings() } else { showingSettings = true }
+    }
+}
+
+enum NarrationStatus {
+    @MainActor static func isBusy(_ worker: LocalSpeechWorker) -> Bool {
+        worker.isInstallingRuntime || worker.state == "Checking local voice model…" ||
+        worker.state.hasPrefix("Downloading voice model") || worker.state.hasPrefix("Loading local voice")
+    }
+
+    @MainActor static func description(for worker: LocalSpeechWorker) -> String {
+        if worker.isReady { return "On-device · MLX Audio" }
+        switch worker.state {
+        case "Runtime not installed": return "Set up the local engine to get started."
+        case "Runtime installed · voice model not downloaded": return "Download a voice to listen offline."
+        case "Voice model installed · ready to load": return "Installed and ready to load."
+        case "Installing local speech runtime…": return "Setting up the local speech engine…"
+        case "Downloading voice model…": return "Downloading the voice for offline use…"
+        case "Checking local voice model…", "Runtime installed · checking local voice model…":
+            return "Checking for an installed voice…"
+        case "Loading local voice…", "Starting local voice…": return "Loading your local voice…"
+        default: return worker.state
+        }
+    }
+}
+
+/// Setup, download, and load actions shown until the local voice is ready.
+struct NarrationSetupControls: View {
+    @EnvironmentObject private var library: LibraryModel
+
+    var body: some View {
+        let worker = library.worker
+        VStack(alignment: .leading, spacing: 8) {
+            if let progress = worker.transferProgress {
+                ProgressView(value: progress)
+                    .tint(ListeningStyle.accent)
+                    .accessibilityLabel("Voice download progress")
+                    .accessibilityValue("\(Int(progress * 100)) percent")
+                Text("\(Int(progress * 100))% downloaded")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else if worker.isInstallingRuntime || worker.state.hasPrefix("Loading") {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(worker.isInstallingRuntime ? "Setting up speech" : "Loading voice")
+            }
+            HStack(spacing: 7) {
+                if !worker.isRuntimeInstalled {
+                    Button("Set up speech") { worker.installRuntime() }
+                        .buttonStyle(.bordered)
+                }
+                Button(worker.isModelInstalled ? "Load voice" : "Download voice") {
+                    if worker.isModelInstalled { worker.loadModel() } else { worker.downloadModel() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(ListeningStyle.accent)
+                .disabled(!worker.isRuntimeInstalled && !worker.isModelInstalled)
+            }
+            .controlSize(.small)
+            .disabled(NarrationStatus.isBusy(worker))
+        }
+    }
+}
+
+/// Model, voice, engine, and storage settings shared by the inspector and the sidebar popover.
+struct NarrationSettings: View {
+    @EnvironmentObject private var library: LibraryModel
+
+    private var worker: LocalSpeechWorker { library.worker }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            InspectorCard(title: "Narration") {
+                InspectorRow(label: "Model") {
+                    Picker("Model", selection: Binding(get: { worker.selectedModel }, set: { library.changeSpeechModel($0) })) {
+                        ForEach(LocalSpeechModel.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    .disabled(NarrationStatus.isBusy(worker))
+                }
+                if let book = library.selectedBook {
+                    InspectorRow(label: "Voice") {
+                        Picker("Voice", selection: Binding(get: { book.voice }, set: { library.changeVoice($0) })) {
+                            ForEach(library.voices, id: \.self) { Text(VoiceName.full($0)).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .disabled(!worker.isReady)
+                    }
+                    Button { library.previewVoice(book.voice) } label: {
+                        Label("Preview Voice", systemImage: "speaker.wave.2")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large)
+                    .disabled(!worker.isReady)
+                }
+                if worker.selectedModel == .chatterbox {
+                    Text("Experimental. Faster playback may pause while audio is prepared.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            InspectorCard(title: "Voice Engine") {
+                HStack(alignment: .top, spacing: 8) {
+                    Circle()
+                        .fill(worker.isReady ? Color.green : Color.secondary.opacity(0.5))
+                        .frame(width: 7, height: 7)
+                        .padding(.top, 5)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(worker.isReady ? "Ready · works offline" : NarrationStatus.description(for: worker))
+                            .font(.system(size: 13))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(worker.selectedModel.label) · \(ByteCountFormatter.string(fromByteCount: worker.modelSizeBytes, countStyle: .file))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if !worker.modelLocationLabel.isEmpty {
+                            Text(worker.modelLocationLabel)
+                                .font(.caption2).foregroundStyle(.secondary)
+                                .lineLimit(2).textSelection(.enabled)
+                                .help(worker.modelDestination)
+                        }
+                    }
+                }
+                if !worker.isReady { NarrationSetupControls() }
+            }
+
+            InspectorCard(title: "Audio Cache") {
+                InspectorRow(label: "Used") {
+                    Text(ByteCountFormatter.string(fromByteCount: library.cachedAudioBytes, countStyle: .file))
+                        .font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
+                }
+                InspectorRow(label: "Limit") {
+                    Picker("Cache limit", selection: Binding(get: { library.cacheLimitGB }, set: { library.setCacheLimit($0) })) {
+                        ForEach([1.0, 2.0, 5.0], id: \.self) { Text("\(Int($0)) GB").tag($0) }
+                    }
+                    .labelsHidden().pickerStyle(.segmented).fixedSize()
+                }
+                Button("Clear Generated Audio", role: .destructive) { library.clearAudioCache() }
+                    .disabled(library.cachedAudioBytes == 0)
+            }
         }
     }
 }
@@ -129,155 +465,8 @@ struct WelcomeView: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ListeningStyle.canvas)
-        .clipped()
+        .background(ListeningStyle.canvas.ignoresSafeArea())
         .navigationTitle("Let’s Hear It")
-    }
-}
-
-struct SpeechStatusView: View {
-    @EnvironmentObject private var library: LibraryModel
-    @State private var showingSettings = false
-
-    private var worker: LocalSpeechWorker { library.worker }
-    private var isBusy: Bool {
-        worker.isInstallingRuntime || worker.state == "Checking local voice model…" ||
-        worker.state.hasPrefix("Downloading voice model") || worker.state.hasPrefix("Loading local voice")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: worker.isReady ? "waveform" : "waveform.badge.mic")
-                    .foregroundStyle(worker.isReady ? ListeningStyle.accent : Color.secondary)
-                    .frame(width: 17)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("On-device narration")
-                        .font(.caption.weight(.medium))
-                    Text(statusDescription)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Button { showingSettings.toggle() } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 22, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .help("Narration and storage settings")
-                .accessibilityLabel("Narration and storage settings")
-                .popover(isPresented: $showingSettings, arrowEdge: .bottom) {
-                    settingsPopover
-                }
-            }
-
-            if let progress = worker.transferProgress, !worker.isReady {
-                ProgressView(value: progress)
-                    .tint(ListeningStyle.accent)
-                    .accessibilityLabel("Voice download progress")
-                    .accessibilityValue("\(Int(progress * 100)) percent")
-                Text("\(Int(progress * 100))% downloaded")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            } else if worker.isInstallingRuntime || worker.state.hasPrefix("Loading") {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel(worker.isInstallingRuntime ? "Setting up speech" : "Loading voice")
-            }
-
-            if !worker.isReady {
-                HStack(spacing: 7) {
-                    if !worker.isRuntimeInstalled {
-                        Button("Set up speech") { worker.installRuntime() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                    }
-                    Button(worker.isModelInstalled ? "Load voice" : "Download voice") {
-                        if worker.isModelInstalled { worker.loadModel() }
-                        else { worker.downloadModel() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(ListeningStyle.accent)
-                    .controlSize(.small)
-                    .disabled(!worker.isRuntimeInstalled && !worker.isModelInstalled)
-                }
-                .disabled(isBusy)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var statusDescription: String {
-        if worker.isReady { return "Ready · works offline" }
-        switch worker.state {
-        case "Runtime not installed": return "Set up the local engine to get started."
-        case "Runtime installed · voice model not downloaded": return "Download a voice to listen offline."
-        case "Voice model installed · ready to load": return "Your voice is installed and ready to load."
-        case "Installing local speech runtime…": return "Setting up the local speech engine…"
-        case "Downloading voice model…": return "Downloading the voice for offline use…"
-        case "Checking local voice model…", "Runtime installed · checking local voice model…":
-            return "Checking for an installed voice…"
-        case "Loading local voice…", "Starting local voice…": return "Loading your local voice…"
-        default: return worker.state
-        }
-    }
-
-    private var settingsPopover: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Narration & Storage")
-                .font(.headline)
-            VStack(alignment: .leading, spacing: 5) {
-                Picker("Voice model", selection: Binding(
-                    get: { worker.selectedModel },
-                    set: { library.changeSpeechModel($0) }
-                )) {
-                    ForEach(LocalSpeechModel.allCases, id: \.self) { model in
-                        Text(model.label).tag(model)
-                    }
-                }
-                .disabled(isBusy)
-                Text("\(worker.selectedModel.label) · \(ByteCountFormatter.string(fromByteCount: worker.modelSizeBytes, countStyle: .file))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if worker.selectedModel == .chatterbox {
-                    Text("Experimental. Faster playback may pause while audio is prepared.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(worker.modelLocationLabel)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-                    .help(worker.modelDestination)
-            }
-            Divider()
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Audio cache · \(ByteCountFormatter.string(fromByteCount: library.cachedAudioBytes, countStyle: .file)) used")
-                    .font(.caption.weight(.medium))
-                Picker("Cache limit", selection: Binding(
-                    get: { library.cacheLimitGB },
-                    set: { library.setCacheLimit($0) }
-                )) {
-                    ForEach([1.0, 2.0, 5.0], id: \.self) { limit in
-                        Text("\(Int(limit)) GB").tag(limit)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Button("Clear Generated Audio", role: .destructive) {
-                    library.clearAudioCache()
-                }
-                .disabled(library.cachedAudioBytes == 0)
-            }
-        }
-        .padding(16)
-        .frame(width: 280)
     }
 }
 

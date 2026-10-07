@@ -311,6 +311,7 @@ final class LocalSpeechWorker: ObservableObject {
 @MainActor
 final class SpeechPlayer: ObservableObject {
     @Published private(set) var isPlaying = false
+    @Published private(set) var volume: Float = 1
     private(set) var playingURL: URL?
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
@@ -354,6 +355,11 @@ final class SpeechPlayer: ObservableObject {
     }
 
     func setRate(_ rate: Float) { timePitch.rate = rate }
+
+    func setVolume(_ value: Float) {
+        volume = min(max(value, 0), 1)
+        node.volume = volume
+    }
 
     func handleEngineConfigurationChange() {
         let wasPlaying = isPlaying

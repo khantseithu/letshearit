@@ -18,6 +18,19 @@ final class LibraryModel: ObservableObject {
     @Published var extractionPreview: ImportedBook?
     @Published var sleepMinutes: Int?
     @Published var cacheLimitGB: Double = UserDefaults.standard.object(forKey: "audioCacheLimitGB") as? Double ?? 2
+    @Published private(set) var favoriteIDs: Set<UUID> = Set(
+        (UserDefaults.standard.stringArray(forKey: "favoriteBookIDs") ?? []).compactMap(UUID.init(uuidString:))
+    )
+    @Published private(set) var playlists: [Playlist] = {
+        // Seed starter playlists only on first launch so deleted ones stay deleted.
+        guard let data = UserDefaults.standard.data(forKey: "playlists") else { return Playlist.defaults }
+        return (try? JSONDecoder().decode([Playlist].self, from: data)) ?? []
+    }()
+    @Published private(set) var bookmarks: [UUID: [Int]] = {
+        guard let data = UserDefaults.standard.data(forKey: "bookmarks"),
+              let saved = try? JSONDecoder().decode([String: [Int]].self, from: data) else { return [:] }
+        return Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+    }()
 
     let worker = LocalSpeechWorker()
     let player = SpeechPlayer()
@@ -64,6 +77,10 @@ final class LibraryModel: ObservableObject {
         player.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &observations)
+        if UserDefaults.standard.object(forKey: "playbackVolume") != nil {
+            player.setVolume(UserDefaults.standard.float(forKey: "playbackVolume"))
+        }
+        if UserDefaults.standard.object(forKey: "playlists") == nil { persistPlaylists() }
         player.onOutputConfigurationChange = { [weak self] in self?.pauseAfterOutputChange() }
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
             .receive(on: RunLoop.main)
@@ -286,12 +303,78 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    func changeVolume(_ value: Float) {
+        player.setVolume(value)
+        UserDefaults.standard.set(player.volume, forKey: "playbackVolume")
+    }
+
+    /// Inserts a new playlist or replaces the stored one with the same id.
+    func savePlaylist(_ playlist: Playlist) {
+        var playlist = playlist
+        playlist.name = playlist.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !playlist.name.isEmpty else { return }
+        if let index = playlists.firstIndex(where: { $0.id == playlist.id }) { playlists[index] = playlist }
+        else { playlists.append(playlist) }
+        persistPlaylists()
+    }
+
+    func deletePlaylist(_ id: UUID) {
+        playlists.removeAll { $0.id == id }
+        persistPlaylists()
+    }
+
+    func toggle(_ book: Book, in playlistID: UUID) {
+        guard let index = playlists.firstIndex(where: { $0.id == playlistID }) else { return }
+        if let position = playlists[index].bookIDs.firstIndex(of: book.id) {
+            playlists[index].bookIDs.remove(at: position)
+        } else {
+            playlists[index].bookIDs.append(book.id)
+        }
+        persistPlaylists()
+    }
+
+    private func persistPlaylists() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(playlists), forKey: "playlists")
+    }
+
+    func isFavorite(_ book: Book) -> Bool { favoriteIDs.contains(book.id) }
+
+    func toggleFavorite(_ book: Book) {
+        if favoriteIDs.remove(book.id) == nil { favoriteIDs.insert(book.id) }
+        UserDefaults.standard.set(favoriteIDs.map(\.uuidString), forKey: "favoriteBookIDs")
+    }
+
+    var isCurrentSentenceBookmarked: Bool {
+        guard let id = selectedBookID else { return false }
+        return bookmarks[id]?.contains(currentSentence) == true
+    }
+
+    func toggleBookmark() {
+        guard let book = selectedBook, book.sentences.indices.contains(currentSentence) else { return }
+        var marks = bookmarks[book.id] ?? []
+        if let index = marks.firstIndex(of: currentSentence) { marks.remove(at: index) }
+        else { marks.append(currentSentence); marks.sort() }
+        bookmarks[book.id] = marks.isEmpty ? nil : marks
+        persistBookmarks()
+    }
+
+    private func persistBookmarks() {
+        let saved = Dictionary(uniqueKeysWithValues: bookmarks.map { ($0.key.uuidString, $0.value) })
+        UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: "bookmarks")
+    }
+
     func delete(_ book: Book) {
         do {
             if book.id == selectedBookID { pause(); selectedBookID = nil }
             cancelObsoleteRequests(keeping: [])
             try store?.remove(book)
             books.removeAll { $0.id == book.id }
+            if favoriteIDs.contains(book.id) { toggleFavorite(book) }
+            if bookmarks.removeValue(forKey: book.id) != nil { persistBookmarks() }
+            if playlists.contains(where: { $0.bookIDs.contains(book.id) }) {
+                for index in playlists.indices { playlists[index].bookIDs.removeAll { $0 == book.id } }
+                persistPlaylists()
+            }
             if selectedBookID == nil, let first = books.first { select(first) }
         } catch { errorMessage = error.localizedDescription }
     }

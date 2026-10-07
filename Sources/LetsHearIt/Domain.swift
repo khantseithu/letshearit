@@ -17,6 +17,20 @@ enum PlaybackSpeed {
     }
 }
 
+struct Playlist: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var symbol = "music.note.list"
+    var bookIDs: [UUID] = []
+
+    static let defaults = [
+        Playlist(name: "Tech", symbol: "laptopcomputer"),
+        Playlist(name: "Business", symbol: "briefcase"),
+        Playlist(name: "Language Learning", symbol: "character.bubble"),
+        Playlist(name: "Personal", symbol: "person.crop.square"),
+    ]
+}
+
 struct Book: Identifiable, Codable, Hashable {
     var id: UUID
     var title: String
