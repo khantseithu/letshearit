@@ -75,7 +75,7 @@ struct ReaderView: View {
                         }
                         PlayerCard(book: book)
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 14)
+                    .padding(.horizontal, 28).padding(.bottom, 20)
                 }
                 .onChange(of: library.currentSentence) { _, index in
                     guard sentences.indices.contains(index) else { return }
@@ -252,7 +252,7 @@ private struct PlayerCard: View {
                 .accessibilityLabel("\(book.contentsLabel), \(currentChapterTitle)")
                 Text(book.author.isEmpty ? BookTitle.truncated(book.title) : "\(BookTitle.truncated(book.title)) · \(book.author)")
                     .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-                ChapterScrubber(book: book).padding(.top, 4)
+                BookScrubber(book: book).padding(.top, 4)
             }
         }
     }
@@ -329,15 +329,15 @@ struct TransportControls: View {
     }
 }
 
-/// Chapter-level progress with estimated listening times; drag to move within the chapter.
-struct ChapterScrubber: View {
+/// Book-level progress with estimated listening times; drag to move within the book.
+struct BookScrubber: View {
     @EnvironmentObject private var library: LibraryModel
     @State private var dragFraction: Double?
     let book: Book
     var inlineTimes = false
 
     var body: some View {
-        let timing = chapterTiming
+        let timing = bookTiming
         let fraction = dragFraction ?? timing.fraction
         Group {
             if inlineTimes {
@@ -361,10 +361,10 @@ struct ChapterScrubber: View {
                 }
             }
         }
-        .help("Times are estimated from the chapter’s word count.")
+        .help("Times are estimated from the book’s word count.")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Chapter position")
-        .accessibilityValue("\(Int(fraction * 100)) percent, about \(ListeningTime.label(timing.total * (1 - fraction))) left in chapter")
+        .accessibilityLabel("Book position")
+        .accessibilityValue("\(Int(fraction * 100)) percent, about \(ListeningTime.label(timing.total * (1 - fraction))) left in book")
         .accessibilityAdjustableAction { direction in
             let step = 0.05
             seek(to: min(max(timing.fraction + (direction == .increment ? step : -step), 0), 1), in: timing.range)
@@ -396,12 +396,10 @@ struct ChapterScrubber: View {
             .frame(height: 12)
     }
 
-    private var chapterTiming: (range: Range<Int>, fraction: Double, total: TimeInterval) {
+    private var bookTiming: (range: Range<Int>, fraction: Double, total: TimeInterval) {
         let sentences = book.sentences
-        guard !sentences.isEmpty, let chapter = book.chapterIndex(for: library.currentSentence) else {
-            return (0..<0, 0, 0)
-        }
-        let range = book.chapterRange(chapter)
+        guard !sentences.isEmpty else { return (0..<0, 0, 0) }
+        let range = sentences.indices
         var before = 0, total = 0
         for index in range {
             let words = sentences[index].split(whereSeparator: \.isWhitespace).count

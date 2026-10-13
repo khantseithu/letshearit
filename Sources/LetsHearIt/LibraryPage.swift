@@ -75,7 +75,7 @@ struct LibraryPage: View {
         .overlay(alignment: .bottom) {
             if let book = library.selectedBook {
                 MiniPlayer(book: book)
-                    .padding(.horizontal, 16).padding(.bottom, 14)
+                    .padding(.horizontal, 30).padding(.bottom, 14)
             }
         }
         .overlay(alignment: .topLeading) { sidebarButton }
@@ -695,7 +695,7 @@ private struct MiniPlayer: View {
                 .buttonStyle(.plain)
                 .help("Open in reader")
                 .accessibilityLabel("Now playing: \(book.displayName). Open in reader")
-                ChapterScrubber(book: book, inlineTimes: true).padding(.top, 4)
+                BookScrubber(book: book, inlineTimes: true).padding(.top, 4)
             }
         }
     }
