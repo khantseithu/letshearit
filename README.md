@@ -1,5 +1,7 @@
 # Let’s Hear It
 
+https://github.com/user-attachments/assets/253b7797-7f4c-4556-8d21-0220847100e3
+
 An open-source macOS app for listening to English EPUBs and text-based PDFs. Book files, extracted text, speech generation, playback, and progress stay on the Mac. Speech uses Kokoro or Chatterbox Turbo through MLX Audio on Apple Silicon.
 
 ## Download and install
