@@ -1,10 +1,10 @@
 # Let’s Hear It
 
-A personal macOS app for listening to English EPUBs and text-based PDFs. Book files, extracted text, speech generation, playback, and progress stay on the Mac. Speech uses Kokoro or Chatterbox Turbo through MLX Audio on Apple Silicon.
+An open-source macOS app for listening to English EPUBs and text-based PDFs. Book files, extracted text, speech generation, playback, and progress stay on the Mac. Speech uses Kokoro or Chatterbox Turbo through MLX Audio on Apple Silicon.
 
 ## Download and install
 
-Download the DMG from [GitHub Releases](https://github.com/khantseithu/letshearit-updates/releases/latest). Requires an Apple Silicon Mac running macOS 15 or later.
+Download the DMG from [GitHub Releases](https://github.com/khantseithu/letshearit/releases/latest). Requires an Apple Silicon Mac running macOS 15 or later.
 
 1. Open the DMG and drag **Let’s Hear It.app** into **Applications**.
 2. Open the app from Applications.
@@ -63,7 +63,7 @@ Increase both `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/I
 ./Scripts/publish-release.sh /path/to/release-notes.md
 ```
 
-The first command builds the DMG, signs `appcast.xml`, and generates checksums under `dist/v<version>/` for review. The second rebuilds and publishes those assets to the public `khantseithu/letshearit-updates` repository and marks the release as latest. It pushes the current source commit and version tag to this private repository; source code is not uploaded to the public release repository. The release repository must remain public so the app can download the feed and updates without credentials. Development bundles created by `run-app.sh` disable automatic checking and downloading by default.
+The first command builds the DMG, signs `appcast.xml`, and generates checksums under `dist/v<version>/` for review. The second rebuilds the assets, pushes the current commit and version tag, and publishes the release to this repository, marked as latest. The repository must stay public so the app can download the feed and updates without credentials. Development bundles created by `run-app.sh` disable automatic checking and downloading by default.
 
 The Ed25519 signing key is stored in the login Keychain under the Sparkle account `letshearit`; only the public key is in `Info.plist`. Back up the private key securely using Sparkle’s `generate_keys --account letshearit -x /secure/path/private-key` tool from `.build/artifacts/sparkle/Sparkle/bin/`. Keep the backup outside this repository. Future releases must use the same key; losing it requires users of this ad-hoc build to install a replacement manually.
 
@@ -86,3 +86,11 @@ See [THIRD_PARTY.md](THIRD_PARTY.md) for model and runtime references.
 Run `swift build`, `swift build -c release`, `./Scripts/test-sentence-splitter.sh`, and `PYTHONPATH=Scripts .venv/bin/python -m unittest discover -s Scripts -p 'test_*.py'` to check the app builds, sentence segmentation, Unicode-aware book-title truncation, EPUB/PDF import and cover fixtures, malformed and oversized archives, copied-source reopen after original deletion, atomic library copies, migration and LRU storage, runtime-install model discovery, worker scheduling, download and disk errors, installed model-size reporting, worker-exit retry, stale-result rejection, orphaned partial-audio cleanup, and audio completion/output-change behavior.
 
 On Apple Silicon after downloading the pinned model, run `LETSHEARIT_RUN_LIVE_TTS=1 PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.test_live_tts_offline Scripts.test_live_library_offline Scripts.benchmark_live_tts` to verify actual model loading, worker-enforced offline synthesis, an injected disk-full failure followed by successful synthesis retry, cache regeneration after eviction, and throughput/memory. It writes only to temporary test directories and keeps playback paused. To run the speech integration check with Chatterbox, use `LETSHEARIT_RUN_LIVE_TTS=1 LETSHEARIT_LIVE_MODEL=chatterbox PYTHONPATH=Scripts .venv/bin/python -m unittest Scripts.test_live_tts_offline`.
+
+## Moving from letshearit-updates
+
+Releases 0.1.1–0.1.4 were published in [`khantseithu/letshearit-updates`](https://github.com/khantseithu/letshearit-updates), and those builds read their update feed from it. Starting with the next release, the feed and downloads live in this repository. To move existing installs over, publish that release here as usual, then create a release with the same tag in `letshearit-updates` that contains only its `appcast.xml`, marked as latest. The feed's download links point here, so older builds install the new release and follow this repository from then on. After that, `letshearit-updates` can be archived; archived repositories keep serving their release files.
+
+## License
+
+[MIT](LICENSE). Bundled and downloaded third-party components keep their own licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
