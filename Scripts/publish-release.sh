@@ -8,7 +8,7 @@ NOTES=${1:?Usage: publish-release.sh [--prepare-only] /path/to/release-notes.md}
 [ -f "$NOTES" ] || { echo "Release notes not found: $NOTES" >&2; exit 1; }
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
 TAG="v$VERSION"
-REPO="khantseithu/letshearit-updates"
+REPO="khantseithu/letshearit"
 OUTPUT="$ROOT/dist/$TAG"
 TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 if [ "$PREPARE_ONLY" = false ]; then
